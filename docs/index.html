@@ -91,6 +91,31 @@
   /* ---------- Material board ---------- */
   .material-wrap img{width:100%;border-radius:4px;box-shadow:0 20px 50px rgba(20,20,10,0.08);}
 
+  /* ---------- 3D Model section ---------- */
+  .model3d-wrap{position:relative;background:#eceee9;border:1px solid var(--line);border-radius:6px;overflow:hidden;box-shadow:0 20px 50px rgba(20,20,10,0.08);}
+  #three-container{width:100%;height:560px;display:block;cursor:grab;}
+  #three-container:active{cursor:grabbing;}
+  .model3d-toolbar{position:absolute;top:16px;left:16px;display:flex;gap:8px;z-index:5;font-family:"Pretendard",sans-serif;}
+  .model3d-toolbar button{background:rgba(255,255,255,0.92);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:30px;font-size:12.5px;cursor:pointer;font-weight:600;}
+  .model3d-toolbar button.active{background:var(--ink);color:#fff;border-color:var(--ink);}
+  .model3d-hint{position:absolute;bottom:14px;right:18px;font-family:"Pretendard",sans-serif;font-size:11.5px;color:#8a8d87;background:rgba(255,255,255,0.8);padding:5px 10px;border-radius:20px;z-index:5;}
+  .model3d-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:"Pretendard",sans-serif;font-size:13px;color:var(--muted);background:#eceee9;z-index:4;}
+
+  /* ---------- Estimate calculator ---------- */
+  .calc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:36px;font-family:"Pretendard",sans-serif;}
+  @media (max-width:760px){.calc-grid{grid-template-columns:repeat(2,1fr);}}
+  .calc-field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;}
+  .calc-field .unit-wrap{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fbfaf7;}
+  .calc-field input{border:none;background:none;padding:11px 10px;font-size:14px;width:100%;text-align:right;font-family:inherit;outline:none;}
+  .calc-field span{padding:0 10px;font-size:12.5px;color:var(--muted);background:#f0ede4;align-self:stretch;display:flex;align-items:center;white-space:nowrap;}
+  .calc-table-wrap{font-family:"Pretendard",sans-serif;margin-top:8px;}
+  .calc-table-wrap table{width:100%;border-collapse:collapse;font-size:13.5px;}
+  .calc-table-wrap th,.calc-table-wrap td{padding:12px 8px;border-bottom:1px solid var(--line);text-align:center;}
+  .calc-table-wrap th{color:var(--muted);font-weight:600;font-size:12px;}
+  .calc-reset{font-family:"Pretendard",sans-serif;background:none;border:1px solid var(--line);color:var(--muted);padding:9px 18px;border-radius:30px;font-size:12.5px;cursor:pointer;margin-top:18px;}
+  .calc-reset:hover{border-color:var(--ink);color:var(--ink);}
+
+
   /* ---------- Cost section ---------- */
   .cost-sec{background:var(--cream-dark);}
   .cost-card{background:#fff;border:1px solid var(--line);border-radius:6px;padding:52px 48px;max-width:760px;margin:0 auto;text-align:center;}
@@ -199,6 +224,26 @@
   </div>
 </section>
 
+
+<!-- 3D MODEL -->
+<section class="reveal">
+  <div class="sec-head">
+    <span class="eyebrow">3D Model</span>
+    <h2>3D로 미리 보는 평면도 A</h2>
+    <p>보내주신 도면 치수를 그대로 입체화했습니다. 마우스로 드래그해 회전하고, 스크롤로 확대·축소하며 공간감을 확인해 보세요.</p>
+  </div>
+  <div class="model3d-wrap">
+    <div class="model3d-toolbar">
+      <button id="btnViewIso" class="active">아이소메트릭 뷰</button>
+      <button id="btnViewTop">탑 뷰</button>
+      <button id="btnToggleWalls">벽 숨기기</button>
+    </div>
+    <div id="three-container"></div>
+    <div class="model3d-loading" id="model3dLoading">3D 모델을 불러오는 중…</div>
+    <div class="model3d-hint">드래그: 회전 · 스크롤: 확대/축소 · 우클릭 드래그: 이동</div>
+  </div>
+</section>
+
 <!-- STORY SECTIONS -->
 <section class="reveal">
   <div class="sec-head">
@@ -268,31 +313,46 @@
 <!-- COST -->
 <section class="reveal" id="costSection">
   <div class="sec-head" style="margin-left:auto;margin-right:auto;text-align:center;">
-    <span class="eyebrow">Estimate</span>
-    <h2>예상 공사비</h2>
-    <p style="margin-left:auto;margin-right:auto;">바닥·벽·천장 마감 기준으로 산출한 예상 금액입니다.</p>
+    <span class="eyebrow">Estimate Calculator</span>
+    <h2>예상 공사비 계산기</h2>
+    <p style="margin-left:auto;margin-right:auto;">아래 단가를 직접 조정하면서 예상 견적을 실시간으로 확인해 보세요.</p>
   </div>
   <div class="cost-card">
     <div class="total-label sans">총 예상 견적금액 (부가세 포함)</div>
-    <div class="total-amt">6,810,012원</div>
-    <div class="total-sub sans">걸레받이 1건은 단가 미정으로 본 견적에서 제외되었습니다</div>
+    <div class="total-amt" id="calcTotalAmt">6,810,012원</div>
+    <div class="total-sub sans" id="calcExcludeNote">걸레받이 1건은 단가 미정으로 본 견적에서 제외되었습니다</div>
     <div class="cost-breakdown">
-      <div><div class="k">공급가액</div><div class="v">6,190,920원</div></div>
-      <div><div class="k">부가세 (10%)</div><div class="v">619,092원</div></div>
-      <div><div class="k">총 견적금액</div><div class="v">6,810,012원</div></div>
+      <div><div class="k">공급가액</div><div class="v" id="calcSupply">6,190,920원</div></div>
+      <div><div class="k">부가세 (10%)</div><div class="v" id="calcVat">619,092원</div></div>
+      <div><div class="k">총 견적금액</div><div class="v" id="calcTotal">6,810,012원</div></div>
     </div>
-    <button class="toggle-btn" onclick="toggleDetail()">상세 산출 내역 보기</button>
-    <div class="detail-table" id="detailTable">
-      <table>
-        <tr><th>품목</th><th>수량</th><th>단가</th><th>금액</th></tr>
-        
-  <tr><td>바닥재</td><td>67.32 ㎡</td><td>45,000원/㎡</td><td>3,029,400원</td></tr>
-  <tr><td>벽지</td><td>207.36 ㎡</td><td>12,000원/㎡</td><td>2,488,320원</td></tr>
-  <tr><td>천장지</td><td>67.32 ㎡</td><td>10,000원/㎡</td><td>673,200원</td></tr>
-  <tr class="muted-row"><td>걸레받이</td><td>86.40 m</td><td>미정</td><td>미정 (별도 산정)</td></tr>
 
+    <div class="calc-grid" style="margin-top:32px;text-align:left;">
+      <div class="calc-field">
+        <label>바닥재 단가</label>
+        <div class="unit-wrap"><input type="number" id="calcPriceFloor" value="45000" step="1000"><span>원/㎡</span></div>
+      </div>
+      <div class="calc-field">
+        <label>벽지 단가</label>
+        <div class="unit-wrap"><input type="number" id="calcPriceWall" value="12000" step="500"><span>원/㎡</span></div>
+      </div>
+      <div class="calc-field">
+        <label>천장지 단가</label>
+        <div class="unit-wrap"><input type="number" id="calcPriceCeiling" value="10000" step="500"><span>원/㎡</span></div>
+      </div>
+      <div class="calc-field">
+        <label>걸레받이 단가 (비우면 '미정')</label>
+        <div class="unit-wrap"><input type="number" id="calcPriceBaseboard" value="" step="500" placeholder="미정"><span>원/m</span></div>
+      </div>
+    </div>
+
+    <div class="calc-table-wrap">
+      <table id="calcTable">
+        <tr><th>품목</th><th>수량</th><th>단가</th><th>금액</th></tr>
       </table>
     </div>
+
+    <button class="calc-reset" onclick="resetCalc()">기본 단가로 초기화</button>
     <div class="cost-note">※ 본 견적은 샘플 단가를 적용한 예상 금액이며, 실제 공사비는 현장 실측 및 자재 선택에 따라 달라질 수 있습니다. 정확한 견적은 현장 방문 상담을 통해 안내드립니다.</div>
   </div>
 </section>
@@ -317,6 +377,8 @@
 
 <button class="totop" id="totop" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
 
+<script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
   // progress bar
   const progress = document.getElementById('progress');
@@ -346,6 +408,211 @@
     document.getElementById('contactForm').reset();
     return false;
   }
+
+  // =========================================================
+  // Estimate Calculator (ROOMS-based quantity + live pricing)
+  // =========================================================
+  const ROOMS_CALC = [{"name":"거실","w":4500,"d":3600},{"name":"주방·식당","w":2700,"d":3600},{"name":"침실1","w":3000,"d":3600},{"name":"침실2","w":3300,"d":3000},{"name":"현관","w":1200,"d":3000},{"name":"욕실","w":2100,"d":3000},{"name":"침실3","w":3600,"d":3000}];
+  function calcFmt(n,d=2){ return n.toLocaleString('ko-KR',{minimumFractionDigits:d,maximumFractionDigits:d}); }
+  function calcWon(n){ return Math.round(n).toLocaleString('ko-KR') + '원'; }
+  function computeQtyCalc(ceilingHeightMM){
+    const h = ceilingHeightMM/1000;
+    return ROOMS_CALC.map(r=>{
+      const w=r.w/1000, d=r.d/1000;
+      const floor=w*d, ceiling=floor, perimeter=2*(w+d), wall=perimeter*h, baseboard=perimeter;
+      return {...r, floor, ceiling, wall, baseboard};
+    });
+  }
+  function renderCalc(){
+    const data = computeQtyCalc(2400);
+    const totals = data.reduce((a,r)=>({floor:a.floor+r.floor, ceiling:a.ceiling+r.ceiling, wall:a.wall+r.wall, baseboard:a.baseboard+r.baseboard}),{floor:0,ceiling:0,wall:0,baseboard:0});
+    const pf = parseFloat(document.getElementById('calcPriceFloor').value) || 0;
+    const pw = parseFloat(document.getElementById('calcPriceWall').value) || 0;
+    const pc = parseFloat(document.getElementById('calcPriceCeiling').value) || 0;
+    const pbRaw = document.getElementById('calcPriceBaseboard').value;
+    const pb = pbRaw === '' ? null : parseFloat(pbRaw);
+
+    const amtFloor = totals.floor*pf;
+    const amtWall = totals.wall*pw;
+    const amtCeiling = totals.ceiling*pc;
+    const amtBaseboard = pb===null ? null : totals.baseboard*pb;
+
+    let rows = '<tr><th>품목</th><th>수량</th><th>단가</th><th>금액</th></tr>';
+    rows += `<tr><td>바닥재</td><td>${calcFmt(totals.floor)} ㎡</td><td>${calcWon(pf)}/㎡</td><td>${calcWon(amtFloor)}</td></tr>`;
+    rows += `<tr><td>벽지</td><td>${calcFmt(totals.wall)} ㎡</td><td>${calcWon(pw)}/㎡</td><td>${calcWon(amtWall)}</td></tr>`;
+    rows += `<tr><td>천장지</td><td>${calcFmt(totals.ceiling)} ㎡</td><td>${calcWon(pc)}/㎡</td><td>${calcWon(amtCeiling)}</td></tr>`;
+    rows += `<tr class="muted-row"><td>걸레받이</td><td>${calcFmt(totals.baseboard)} m</td><td>${pb===null?'미정':calcWon(pb)+'/m'}</td><td>${pb===null?'미정 (별도 산정)':calcWon(amtBaseboard)}</td></tr>`;
+    document.getElementById('calcTable').innerHTML = rows;
+
+    const supply = amtFloor + amtWall + amtCeiling + (amtBaseboard||0);
+    const vat = supply*0.1;
+    const total = supply+vat;
+    const excluded = pb===null ? 1 : 0;
+
+    document.getElementById('calcTotalAmt').textContent = calcWon(total);
+    document.getElementById('calcSupply').textContent = calcWon(supply);
+    document.getElementById('calcVat').textContent = calcWon(vat);
+    document.getElementById('calcTotal').textContent = calcWon(total);
+    document.getElementById('calcExcludeNote').textContent = excluded>0 ? '걸레받이 1건은 단가 미정으로 본 견적에서 제외되었습니다' : '모든 품목이 견적에 포함되었습니다';
+  }
+  function resetCalc(){
+    document.getElementById('calcPriceFloor').value = 45000;
+    document.getElementById('calcPriceWall').value = 12000;
+    document.getElementById('calcPriceCeiling').value = 10000;
+    document.getElementById('calcPriceBaseboard').value = '';
+    renderCalc();
+  }
+  ['calcPriceFloor','calcPriceWall','calcPriceCeiling','calcPriceBaseboard'].forEach(id=>{
+    document.getElementById(id).addEventListener('input', renderCalc);
+  });
+  renderCalc();
+
+  // =========================================================
+  // 3D Model (Three.js)
+  // =========================================================
+  const ROOMS_GRID = [{"name":"거실","x0":0,"x1":4.5,"z0":0,"z1":3.6,"color":"#c9a876"},{"name":"주방·식당","x0":4.5,"x1":7.2,"z0":0,"z1":3.6,"color":"#9fc48c"},{"name":"침실1","x0":7.2,"x1":10.2,"z0":0,"z1":3.6,"color":"#9fb3dc"},{"name":"침실2","x0":0,"x1":3.3,"z0":3.6,"z1":6.6,"color":"#d9a3b4"},{"name":"현관","x0":3.3,"x1":4.5,"z0":3.6,"z1":6.6,"color":"#d9c48a"},{"name":"욕실","x0":4.5,"x1":6.6,"z0":3.6,"z1":6.6,"color":"#8fcfcf"},{"name":"침실3","x0":6.6,"x1":10.2,"z0":3.6,"z1":6.6,"color":"#b3a3d9"}];
+  (function init3D(){
+    const container = document.getElementById('three-container');
+    const loadingEl = document.getElementById('model3dLoading');
+    if (!container || typeof THREE === 'undefined') { if(loadingEl) loadingEl.textContent = '3D 모델을 불러오지 못했습니다.'; return; }
+
+    const WALL_H = 1.3, WALL_T = 0.18;
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xeceee9);
+
+    const camera = new THREE.PerspectiveCamera(42, container.clientWidth/container.clientHeight, 0.1, 100);
+    const ISO_POS = [-2.5, 9.5, 13.5];
+    const TOP_POS = [5.1, 14, 3.31];
+    camera.position.set(...ISO_POS);
+
+    const renderer = new THREE.WebGLRenderer({antialias:true});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.target.set(5.1, 0, 3.3);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.minDistance = 4;
+    controls.maxDistance = 30;
+    controls.maxPolarAngle = Math.PI/2 - 0.02;
+    controls.update();
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.62));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.55);
+    sun.position.set(8, 14, 6);
+    scene.add(sun);
+    const fill = new THREE.DirectionalLight(0xffffff, 0.22);
+    fill.position.set(-6, 8, -6);
+    scene.add(fill);
+
+    // ground
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(40,40),
+      new THREE.MeshStandardMaterial({color:0xe3e4de})
+    );
+    ground.rotation.x = -Math.PI/2;
+    ground.position.y = -0.02;
+    scene.add(ground);
+
+    function makeLabel(text){
+      const cv = document.createElement('canvas');
+      const ctx = cv.getContext('2d');
+      cv.width = 256; cv.height = 96;
+      ctx.font = 'bold 40px Pretendard, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(20,20,20,0.88)';
+      ctx.fillText(text, 128, 48);
+      const tex = new THREE.CanvasTexture(cv);
+      const mat = new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false});
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(1.8, 0.68, 1);
+      return sprite;
+    }
+
+    const floorGroup = new THREE.Group();
+    const wallGroup = new THREE.Group();
+
+    ROOMS_GRID.forEach(r=>{
+      const w = r.x1-r.x0, d = r.z1-r.z0;
+      const floor = new THREE.Mesh(
+        new THREE.BoxGeometry(w-0.02, 0.06, d-0.02),
+        new THREE.MeshStandardMaterial({color:r.color})
+      );
+      floor.position.set((r.x0+r.x1)/2, 0.03, (r.z0+r.z1)/2);
+      floorGroup.add(floor);
+
+      const label = makeLabel(r.name);
+      label.position.set((r.x0+r.x1)/2, 0.5, (r.z0+r.z1)/2);
+      floorGroup.add(label);
+    });
+
+    function addWall(cx, cz, lenX, lenZ){
+      const geo = new THREE.BoxGeometry(lenX, WALL_H, lenZ);
+      const wall = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color:0xfdfcf8, roughness:0.85}));
+      wall.position.set(cx, WALL_H/2, cz);
+      wallGroup.add(wall);
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({color:0x8a8d87}));
+      edges.position.copy(wall.position);
+      wallGroup.add(edges);
+    }
+    const W=10.2, D=6.6;
+    // exterior walls
+    addWall(W/2, 0, W, WALL_T);
+    addWall(W/2, D, W, WALL_T);
+    addWall(0, D/2, WALL_T, D);
+    addWall(W, D/2, WALL_T, D);
+    // horizontal divider (top/bottom rows)
+    addWall(W/2, 3.6, W, WALL_T);
+    // top row interior dividers
+    addWall(4.5, 1.8, WALL_T, 3.6);
+    addWall(7.2, 1.8, WALL_T, 3.6);
+    // bottom row interior dividers
+    addWall(3.3, 5.1, WALL_T, 3.0);
+    addWall(4.5, 5.1, WALL_T, 3.0);
+    addWall(6.6, 5.1, WALL_T, 3.0);
+
+    scene.add(floorGroup);
+    scene.add(wallGroup);
+
+    function animate(){
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+    if (loadingEl) loadingEl.style.display = 'none';
+
+    function resize3D(){
+      const w = container.clientWidth, h = container.clientHeight;
+      camera.aspect = w/h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w,h);
+    }
+    window.addEventListener('resize', resize3D);
+
+    document.getElementById('btnViewIso').addEventListener('click', (e)=>{
+      camera.position.set(...ISO_POS);
+      controls.target.set(5.1,0,3.3);
+      setActiveBtn(e.target);
+    });
+    document.getElementById('btnViewTop').addEventListener('click', (e)=>{
+      camera.position.set(...TOP_POS);
+      controls.target.set(5.1,0,3.3);
+      setActiveBtn(e.target);
+    });
+    function setActiveBtn(btn){
+      document.querySelectorAll('.model3d-toolbar button').forEach(b=>b.classList.remove('active'));
+      if(btn.id !== 'btnToggleWalls') btn.classList.add('active');
+    }
+    document.getElementById('btnToggleWalls').addEventListener('click', (e)=>{
+      wallGroup.visible = !wallGroup.visible;
+      e.target.textContent = wallGroup.visible ? '벽 숨기기' : '벽 보이기';
+      e.target.classList.toggle('active', !wallGroup.visible);
+    });
+  })();
 </script>
 </body>
 </html>
