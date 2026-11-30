@@ -95,7 +95,7 @@
   .model3d-wrap{position:relative;background:#eceee9;border:1px solid var(--line);border-radius:6px;overflow:hidden;box-shadow:0 20px 50px rgba(20,20,10,0.08);}
   #three-container{width:100%;height:560px;display:block;cursor:grab;}
   #three-container:active{cursor:grabbing;}
-  .model3d-toolbar{position:absolute;top:16px;left:16px;display:flex;gap:8px;z-index:5;font-family:"Pretendard",sans-serif;}
+  .model3d-toolbar{position:absolute;top:16px;left:16px;display:flex;gap:8px;z-index:5;font-family:"Pretendard",sans-serif;flex-wrap:wrap;max-width:88%;}
   .model3d-toolbar button{background:rgba(255,255,255,0.92);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:30px;font-size:12.5px;cursor:pointer;font-weight:600;}
   .model3d-toolbar button.active{background:var(--ink);color:#fff;border-color:var(--ink);}
   .model3d-hint{position:absolute;bottom:14px;right:18px;font-family:"Pretendard",sans-serif;font-size:11.5px;color:#8a8d87;background:rgba(255,255,255,0.8);padding:5px 10px;border-radius:20px;z-index:5;}
@@ -235,8 +235,10 @@
   <div class="model3d-wrap">
     <div class="model3d-toolbar">
       <button id="btnViewIso" class="active">아이소메트릭 뷰</button>
+      <button id="btnViewOrtho">정투영(아이소) 뷰</button>
       <button id="btnViewTop">탑 뷰</button>
       <button id="btnToggleWalls">벽 숨기기</button>
+      <button id="btnTogglePhoto">내부 사진 끄기</button>
     </div>
     <div id="three-container"></div>
     <div class="model3d-loading" id="model3dLoading">3D 모델을 불러오는 중…</div>
@@ -476,28 +478,58 @@
     const loadingEl = document.getElementById('model3dLoading');
     if (!container || typeof THREE === 'undefined') { if(loadingEl) loadingEl.textContent = '3D 모델을 불러오지 못했습니다.'; return; }
 
+    const FLOORPLAN_IMG = (document.querySelector('img[alt="원본 평면도"]')||{}).src || '';
+    const INTERIOR_IMG = (document.querySelector('img[alt="마당을 향해 열린 거실"]')||{}).src || '';
     const WALL_H = 1.3, WALL_T = 0.18;
+    const W = 10.2, D = 6.6;
+    const CENTER = new THREE.Vector3(W/2, 0, D/2);
+
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xeceee9);
 
-    const camera = new THREE.PerspectiveCamera(42, container.clientWidth/container.clientHeight, 0.1, 100);
+    // -------- cameras --------
+    const aspect0 = container.clientWidth/container.clientHeight;
+    const perspCamera = new THREE.PerspectiveCamera(42, aspect0, 0.1, 100);
     const ISO_POS = [-2.5, 9.5, 13.5];
     const TOP_POS = [5.1, 14, 3.31];
-    camera.position.set(...ISO_POS);
+    perspCamera.position.set(...ISO_POS);
+
+    const frustumSize = 6.5;
+    const orthoCamera = new THREE.OrthographicCamera(
+      -frustumSize*aspect0, frustumSize*aspect0, frustumSize, -frustumSize, 0.1, 100
+    );
+    const isoDir = new THREE.Vector3(1,1,1).normalize();
+    orthoCamera.position.copy(CENTER).addScaledVector(isoDir, 16);
+    orthoCamera.lookAt(CENTER);
+
+    let camera = perspCamera;
 
     const renderer = new THREE.WebGLRenderer({antialias:true});
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     container.appendChild(renderer.domElement);
 
-    const controls = new THREE.OrbitControls(camera, renderer.domElement);
-    controls.target.set(5.1, 0, 3.3);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
-    controls.minDistance = 4;
-    controls.maxDistance = 30;
-    controls.maxPolarAngle = Math.PI/2 - 0.02;
-    controls.update();
+    const perspControls = new THREE.OrbitControls(perspCamera, renderer.domElement);
+    perspControls.target.copy(CENTER);
+    perspControls.enableDamping = true;
+    perspControls.dampingFactor = 0.08;
+    perspControls.minDistance = 4;
+    perspControls.maxDistance = 30;
+    perspControls.maxPolarAngle = Math.PI/2 - 0.02;
+    perspControls.update();
+
+    const orthoControls = new THREE.OrbitControls(orthoCamera, renderer.domElement);
+    orthoControls.target.copy(CENTER);
+    orthoControls.enableDamping = true;
+    orthoControls.dampingFactor = 0.08;
+    orthoControls.enableRotate = true;
+    orthoControls.minZoom = 0.5;
+    orthoControls.maxZoom = 3;
+    orthoControls.update();
+
+    let controls = perspControls;
+    perspControls.enabled = true;
+    orthoControls.enabled = false;
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.62));
     const sun = new THREE.DirectionalLight(0xffffff, 0.55);
@@ -507,14 +539,32 @@
     fill.position.set(-6, 8, -6);
     scene.add(fill);
 
-    // ground
+    // ground backdrop
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(40,40),
       new THREE.MeshStandardMaterial({color:0xe3e4de})
     );
     ground.rotation.x = -Math.PI/2;
-    ground.position.y = -0.02;
+    ground.position.y = -0.05;
     scene.add(ground);
+
+    // -------- textures --------
+    const texLoader = new THREE.TextureLoader();
+    const floorplanTex = texLoader.load(FLOORPLAN_IMG);
+    floorplanTex.wrapS = THREE.ClampToEdgeWrapping;
+    floorplanTex.wrapT = THREE.ClampToEdgeWrapping;
+    const interiorTex = texLoader.load(INTERIOR_IMG);
+    interiorTex.wrapS = THREE.RepeatWrapping;
+    interiorTex.wrapT = THREE.ClampToEdgeWrapping;
+
+    // floor plan image mapped onto the real floor footprint (base of the 3D model)
+    const floorPlanPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(W, D),
+      new THREE.MeshStandardMaterial({map: floorplanTex})
+    );
+    floorPlanPlane.rotation.x = -Math.PI/2;
+    floorPlanPlane.position.set(W/2, 0.005, D/2);
+    scene.add(floorPlanPlane);
 
     function makeLabel(text){
       const cv = document.createElement('canvas');
@@ -523,7 +573,9 @@
       ctx.font = 'bold 40px Pretendard, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(20,20,20,0.88)';
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.shadowColor = 'rgba(0,0,0,0.45)';
+      ctx.shadowBlur = 6;
       ctx.fillText(text, 128, 48);
       const tex = new THREE.CanvasTexture(cv);
       const mat = new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false});
@@ -532,33 +584,47 @@
       return sprite;
     }
 
-    const floorGroup = new THREE.Group();
+    const tintGroup = new THREE.Group();
     const wallGroup = new THREE.Group();
+    const labelGroup = new THREE.Group();
 
     ROOMS_GRID.forEach(r=>{
       const w = r.x1-r.x0, d = r.z1-r.z0;
-      const floor = new THREE.Mesh(
-        new THREE.BoxGeometry(w-0.02, 0.06, d-0.02),
-        new THREE.MeshStandardMaterial({color:r.color})
+      // semi-transparent color tint over the floor plan image, so rooms stay readable at a glance
+      const tint = new THREE.Mesh(
+        new THREE.PlaneGeometry(w-0.04, d-0.04),
+        new THREE.MeshBasicMaterial({color:r.color, transparent:true, opacity:0.38})
       );
-      floor.position.set((r.x0+r.x1)/2, 0.03, (r.z0+r.z1)/2);
-      floorGroup.add(floor);
+      tint.rotation.x = -Math.PI/2;
+      tint.position.set((r.x0+r.x1)/2, 0.012, (r.z0+r.z1)/2);
+      tintGroup.add(tint);
 
       const label = makeLabel(r.name);
       label.position.set((r.x0+r.x1)/2, 0.5, (r.z0+r.z1)/2);
-      floorGroup.add(label);
+      labelGroup.add(label);
     });
+
+    // materials for walls: photo-textured (default) vs plain
+    const wallMatPhoto = new THREE.MeshStandardMaterial({map: interiorTex, roughness:0.9});
+    const wallMatPlain = new THREE.MeshStandardMaterial({color:0xfdfcf8, roughness:0.85});
+    let photoMode = true;
 
     function addWall(cx, cz, lenX, lenZ){
       const geo = new THREE.BoxGeometry(lenX, WALL_H, lenZ);
-      const wall = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color:0xfdfcf8, roughness:0.85}));
+      // per-wall UV repeat so the interior photo doesn't stretch oddly on long walls
+      const repeatX = Math.max(1, Math.round((lenX>lenZ?lenX:lenZ)/2));
+      const uv = geo.attributes.uv;
+      for (let i=0;i<uv.count;i++){
+        uv.setX(i, uv.getX(i)*repeatX);
+      }
+      const wall = new THREE.Mesh(geo, wallMatPhoto);
+      wall.userData.plainColor = true;
       wall.position.set(cx, WALL_H/2, cz);
       wallGroup.add(wall);
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({color:0x8a8d87}));
       edges.position.copy(wall.position);
       wallGroup.add(edges);
     }
-    const W=10.2, D=6.6;
     // exterior walls
     addWall(W/2, 0, W, WALL_T);
     addWall(W/2, D, W, WALL_T);
@@ -574,8 +640,9 @@
     addWall(4.5, 5.1, WALL_T, 3.0);
     addWall(6.6, 5.1, WALL_T, 3.0);
 
-    scene.add(floorGroup);
+    scene.add(tintGroup);
     scene.add(wallGroup);
+    scene.add(labelGroup);
 
     function animate(){
       requestAnimationFrame(animate);
@@ -587,30 +654,60 @@
 
     function resize3D(){
       const w = container.clientWidth, h = container.clientHeight;
-      camera.aspect = w/h;
-      camera.updateProjectionMatrix();
+      const a = w/h;
+      perspCamera.aspect = a;
+      perspCamera.updateProjectionMatrix();
+      orthoCamera.left = -frustumSize*a;
+      orthoCamera.right = frustumSize*a;
+      orthoCamera.top = frustumSize;
+      orthoCamera.bottom = -frustumSize;
+      orthoCamera.updateProjectionMatrix();
       renderer.setSize(w,h);
     }
     window.addEventListener('resize', resize3D);
 
-    document.getElementById('btnViewIso').addEventListener('click', (e)=>{
-      camera.position.set(...ISO_POS);
-      controls.target.set(5.1,0,3.3);
-      setActiveBtn(e.target);
-    });
-    document.getElementById('btnViewTop').addEventListener('click', (e)=>{
-      camera.position.set(...TOP_POS);
-      controls.target.set(5.1,0,3.3);
-      setActiveBtn(e.target);
-    });
-    function setActiveBtn(btn){
-      document.querySelectorAll('.model3d-toolbar button').forEach(b=>b.classList.remove('active'));
-      if(btn.id !== 'btnToggleWalls') btn.classList.add('active');
+    function setActiveBtn(id){
+      ['btnViewIso','btnViewOrtho','btnViewTop'].forEach(bid=>{
+        document.getElementById(bid).classList.toggle('active', bid===id);
+      });
     }
+
+    document.getElementById('btnViewIso').addEventListener('click', ()=>{
+      camera = perspCamera; controls = perspControls;
+      perspControls.enabled = true; orthoControls.enabled = false;
+      perspCamera.position.set(...ISO_POS);
+      perspControls.target.copy(CENTER);
+      setActiveBtn('btnViewIso');
+    });
+    document.getElementById('btnViewTop').addEventListener('click', ()=>{
+      camera = perspCamera; controls = perspControls;
+      perspControls.enabled = true; orthoControls.enabled = false;
+      perspCamera.position.set(...TOP_POS);
+      perspControls.target.copy(CENTER);
+      setActiveBtn('btnViewTop');
+    });
+    document.getElementById('btnViewOrtho').addEventListener('click', ()=>{
+      camera = orthoCamera; controls = orthoControls;
+      orthoControls.enabled = true; perspControls.enabled = false;
+      orthoCamera.position.copy(CENTER).addScaledVector(isoDir, 16);
+      orthoCamera.zoom = 1;
+      orthoCamera.updateProjectionMatrix();
+      orthoControls.target.copy(CENTER);
+      setActiveBtn('btnViewOrtho');
+    });
     document.getElementById('btnToggleWalls').addEventListener('click', (e)=>{
       wallGroup.visible = !wallGroup.visible;
       e.target.textContent = wallGroup.visible ? '벽 숨기기' : '벽 보이기';
       e.target.classList.toggle('active', !wallGroup.visible);
+    });
+    document.getElementById('btnTogglePhoto').addEventListener('click', (e)=>{
+      photoMode = !photoMode;
+      wallGroup.children.forEach(obj=>{
+        if (obj.isMesh && obj.userData.plainColor){
+          obj.material = photoMode ? wallMatPhoto : wallMatPlain;
+        }
+      });
+      e.target.textContent = photoMode ? '내부 사진 끄기' : '내부 사진 켜기';
     });
   })();
 </script>
