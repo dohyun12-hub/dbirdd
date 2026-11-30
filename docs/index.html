@@ -238,7 +238,7 @@
       <button id="btnViewOrtho">정투영(아이소) 뷰</button>
       <button id="btnViewTop">탑 뷰</button>
       <button id="btnToggleWalls">벽 숨기기</button>
-      <button id="btnTogglePhoto">내부 사진 끄기</button>
+      <button id="btnToggleFurniture">가구 숨기기</button>
     </div>
     <div id="three-container"></div>
     <div class="model3d-loading" id="model3dLoading">3D 모델을 불러오는 중…</div>
@@ -473,16 +473,33 @@
   // 3D Model (Three.js)
   // =========================================================
   const ROOMS_GRID = [{"name":"거실","x0":0,"x1":4.5,"z0":0,"z1":3.6,"color":"#c9a876"},{"name":"주방·식당","x0":4.5,"x1":7.2,"z0":0,"z1":3.6,"color":"#9fc48c"},{"name":"침실1","x0":7.2,"x1":10.2,"z0":0,"z1":3.6,"color":"#9fb3dc"},{"name":"침실2","x0":0,"x1":3.3,"z0":3.6,"z1":6.6,"color":"#d9a3b4"},{"name":"현관","x0":3.3,"x1":4.5,"z0":3.6,"z1":6.6,"color":"#d9c48a"},{"name":"욕실","x0":4.5,"x1":6.6,"z0":3.6,"z1":6.6,"color":"#8fcfcf"},{"name":"침실3","x0":6.6,"x1":10.2,"z0":3.6,"z1":6.6,"color":"#b3a3d9"}];
-  (function init3D(){
+(function init3D(){
     const container = document.getElementById('three-container');
     const loadingEl = document.getElementById('model3dLoading');
     if (!container || typeof THREE === 'undefined') { if(loadingEl) loadingEl.textContent = '3D 모델을 불러오지 못했습니다.'; return; }
 
     const FLOORPLAN_IMG = (document.querySelector('img[alt="원본 평면도"]')||{}).src || '';
-    const INTERIOR_IMG = (document.querySelector('img[alt="마당을 향해 열린 거실"]')||{}).src || '';
     const WALL_H = 1.3, WALL_T = 0.18;
     const W = 10.2, D = 6.6;
     const CENTER = new THREE.Vector3(W/2, 0, D/2);
+
+    // material palette sampled from the MATERIAL BOARD (바닥 라이트오크 / 벽 아이보리 베이지 실크벽지 / 소파 토프 베이지 가죽)
+    const COL = {
+      wallpaper: 0xf1e9d8,
+      wood: 0xd3b78c,
+      woodDark: 0xb08c5e,
+      sofa: 0xbd9b76,
+      cushion: 0xe7dcc9,
+      bed: 0xf4efe4,
+      bedFrame: 0xc9ad84,
+      counter: 0xe9e5db,
+      counterTop: 0xd7d2c4,
+      tv: 0x2b2b2e,
+      white: 0xfafaf7,
+      chrome: 0xd8dade,
+      rug: 0xddceb8,
+      shoe: 0xc3a877
+    };
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xeceee9);
@@ -522,7 +539,6 @@
     orthoControls.target.copy(CENTER);
     orthoControls.enableDamping = true;
     orthoControls.dampingFactor = 0.08;
-    orthoControls.enableRotate = true;
     orthoControls.minZoom = 0.5;
     orthoControls.maxZoom = 3;
     orthoControls.update();
@@ -531,8 +547,8 @@
     perspControls.enabled = true;
     orthoControls.enabled = false;
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.62));
-    const sun = new THREE.DirectionalLight(0xffffff, 0.55);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.68));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.5);
     sun.position.set(8, 14, 6);
     scene.add(sun);
     const fill = new THREE.DirectionalLight(0xffffff, 0.22);
@@ -548,16 +564,12 @@
     ground.position.y = -0.05;
     scene.add(ground);
 
-    // -------- textures --------
+    // -------- floor plan texture on the ground footprint --------
     const texLoader = new THREE.TextureLoader();
     const floorplanTex = texLoader.load(FLOORPLAN_IMG);
     floorplanTex.wrapS = THREE.ClampToEdgeWrapping;
     floorplanTex.wrapT = THREE.ClampToEdgeWrapping;
-    const interiorTex = texLoader.load(INTERIOR_IMG);
-    interiorTex.wrapS = THREE.RepeatWrapping;
-    interiorTex.wrapT = THREE.ClampToEdgeWrapping;
 
-    // floor plan image mapped onto the real floor footprint (base of the 3D model)
     const floorPlanPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(W, D),
       new THREE.MeshStandardMaterial({map: floorplanTex})
@@ -573,8 +585,8 @@
       ctx.font = 'bold 40px Pretendard, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(255,255,255,0.95)';
-      ctx.shadowColor = 'rgba(0,0,0,0.45)';
+      ctx.fillStyle = 'rgba(30,28,24,0.92)';
+      ctx.shadowColor = 'rgba(255,255,255,0.65)';
       ctx.shadowBlur = 6;
       ctx.fillText(text, 128, 48);
       const tex = new THREE.CanvasTexture(cv);
@@ -587,13 +599,16 @@
     const tintGroup = new THREE.Group();
     const wallGroup = new THREE.Group();
     const labelGroup = new THREE.Group();
+    const furnitureGroup = new THREE.Group();
+
+    const roomByName = {};
+    ROOMS_GRID.forEach(r=>{ roomByName[r.name] = r; });
 
     ROOMS_GRID.forEach(r=>{
       const w = r.x1-r.x0, d = r.z1-r.z0;
-      // semi-transparent color tint over the floor plan image, so rooms stay readable at a glance
       const tint = new THREE.Mesh(
         new THREE.PlaneGeometry(w-0.04, d-0.04),
-        new THREE.MeshBasicMaterial({color:r.color, transparent:true, opacity:0.38})
+        new THREE.MeshBasicMaterial({color:r.color, transparent:true, opacity:0.32})
       );
       tint.rotation.x = -Math.PI/2;
       tint.position.set((r.x0+r.x1)/2, 0.012, (r.z0+r.z1)/2);
@@ -604,45 +619,121 @@
       labelGroup.add(label);
     });
 
-    // materials for walls: photo-textured (default) vs plain
-    const wallMatPhoto = new THREE.MeshStandardMaterial({map: interiorTex, roughness:0.9});
-    const wallMatPlain = new THREE.MeshStandardMaterial({color:0xfdfcf8, roughness:0.85});
-    let photoMode = true;
+    // -------- walls: simple wallpaper finish (아이보리 베이지 실크벽지) --------
+    const wallMat = new THREE.MeshStandardMaterial({color: COL.wallpaper, roughness:0.92});
 
     function addWall(cx, cz, lenX, lenZ){
       const geo = new THREE.BoxGeometry(lenX, WALL_H, lenZ);
-      // per-wall UV repeat so the interior photo doesn't stretch oddly on long walls
-      const repeatX = Math.max(1, Math.round((lenX>lenZ?lenX:lenZ)/2));
-      const uv = geo.attributes.uv;
-      for (let i=0;i<uv.count;i++){
-        uv.setX(i, uv.getX(i)*repeatX);
-      }
-      const wall = new THREE.Mesh(geo, wallMatPhoto);
-      wall.userData.plainColor = true;
+      const wall = new THREE.Mesh(geo, wallMat);
       wall.position.set(cx, WALL_H/2, cz);
       wallGroup.add(wall);
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({color:0x8a8d87}));
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({color:0xc9bfa6}));
       edges.position.copy(wall.position);
       wallGroup.add(edges);
     }
-    // exterior walls
     addWall(W/2, 0, W, WALL_T);
     addWall(W/2, D, W, WALL_T);
     addWall(0, D/2, WALL_T, D);
     addWall(W, D/2, WALL_T, D);
-    // horizontal divider (top/bottom rows)
     addWall(W/2, 3.6, W, WALL_T);
-    // top row interior dividers
     addWall(4.5, 1.8, WALL_T, 3.6);
     addWall(7.2, 1.8, WALL_T, 3.6);
-    // bottom row interior dividers
     addWall(3.3, 5.1, WALL_T, 3.0);
     addWall(4.5, 5.1, WALL_T, 3.0);
     addWall(6.6, 5.1, WALL_T, 3.0);
 
+    // -------- furniture (modeled after the roof-removed aerial reference photo) --------
+    function box(group, color, w,h,d, cx,cy,cz, edge){
+      const geo = new THREE.BoxGeometry(w,h,d);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color, roughness:0.75}));
+      mesh.position.set(cx,cy,cz);
+      group.add(mesh);
+      if (edge){
+        const el = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({color:0x8d7c5e, transparent:true, opacity:0.5}));
+        el.position.copy(mesh.position);
+        group.add(el);
+      }
+      return mesh;
+    }
+    function rug(group, color, w,d, cx,cz){
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w,d), new THREE.MeshStandardMaterial({color, roughness:1}));
+      m.rotation.x = -Math.PI/2;
+      m.position.set(cx, 0.02, cz);
+      group.add(m);
+    }
+
+    // 거실 (living room) -- sofa + coffee table + TV unit + rug
+    (function(){
+      const r = roomByName['거실'];
+      const x0=r.x0, z0=r.z0;
+      rug(furnitureGroup, COL.rug, 2.6, 1.8, x0+2.1, z0+1.95);
+      // sofa along the left exterior wall, facing into the room
+      box(furnitureGroup, COL.sofa, 0.85, 0.42, 2.3, x0+0.5, 0.21, z0+1.9, true);
+      box(furnitureGroup, COL.cushion, 0.85, 0.58, 0.25, x0+0.5, 0.29, z0+0.85, true); // backrest
+      // coffee table
+      box(furnitureGroup, COL.wood, 0.9, 0.2, 0.55, x0+1.75, 0.1, z0+1.9, true);
+      // TV console + screen against far wall
+      box(furnitureGroup, COL.counter, 1.4, 0.35, 0.35, x0+3.6, 0.175, z0+3.35, true);
+      box(furnitureGroup, COL.tv, 1.1, 0.6, 0.06, x0+3.6, 0.95, z0+3.47, false);
+    })();
+
+    // 주방·식당 (kitchen/dining) -- counter + dining table + chairs
+    (function(){
+      const r = roomByName['주방·식당'];
+      const x0=r.x0, z0=r.z0, w=r.x1-r.x0;
+      // L kitchen counter along the top (exterior) wall
+      box(furnitureGroup, COL.counter, w-0.3, 0.42, 0.55, x0+w/2, 0.21, z0+0.33, true);
+      box(furnitureGroup, COL.counterTop, w-0.3, 0.04, 0.58, x0+w/2, 0.44, z0+0.33, false);
+      // dining table + 4 chairs
+      box(furnitureGroup, COL.wood, 1.2, 0.35, 0.8, x0+w/2, 0.175, z0+2.2, true);
+      const chairColor = COL.woodDark;
+      box(furnitureGroup, chairColor, 0.32, 0.4, 0.32, x0+w/2-0.55, 0.2, z0+1.75, false);
+      box(furnitureGroup, chairColor, 0.32, 0.4, 0.32, x0+w/2+0.55, 0.2, z0+1.75, false);
+      box(furnitureGroup, chairColor, 0.32, 0.4, 0.32, x0+w/2-0.55, 0.2, z0+2.65, false);
+      box(furnitureGroup, chairColor, 0.32, 0.4, 0.32, x0+w/2+0.55, 0.2, z0+2.65, false);
+    })();
+
+    // bedrooms -- bed + nightstand
+    function addBedroom(name, bedAgainstX0){
+      const r = roomByName[name];
+      const x0=r.x0, z0=r.z0, w=r.x1-r.x0, d=r.z1-r.z0;
+      rug(furnitureGroup, COL.rug, w*0.55, d*0.4, x0+w/2, z0+d*0.62);
+      const bedW = Math.min(1.5, w-0.5), bedD = Math.min(2.0, d-0.5);
+      const bx = bedAgainstX0 ? x0+bedW/2+0.15 : x0+w-bedW/2-0.15;
+      box(furnitureGroup, COL.bedFrame, bedW+0.08, 0.3, bedD+0.08, bx, 0.15, z0+bedD/2+0.2, true);
+      box(furnitureGroup, COL.bed, bedW, 0.22, bedD, bx, 0.33, z0+bedD/2+0.2, false);
+      box(furnitureGroup, COL.cushion, bedW*0.9, 0.12, 0.3, bx, 0.42, z0+0.35, false); // pillow
+      // nightstand
+      const nx = bedAgainstX0 ? bx+bedW/2+0.22 : bx-bedW/2-0.22;
+      box(furnitureGroup, COL.wood, 0.4, 0.4, 0.4, nx, 0.2, z0+0.4, true);
+    }
+    addBedroom('침실1', false);
+    addBedroom('침실2', true);
+    addBedroom('침실3', false);
+
+    // 현관 (entrance) -- shoe bench
+    (function(){
+      const r = roomByName['현관'];
+      const x0=r.x0, z0=r.z0, w=r.x1-r.x0, d=r.z1-r.z0;
+      box(furnitureGroup, COL.shoe, w-0.2, 0.42, 0.4, x0+w/2, 0.21, z0+d-0.25, true);
+    })();
+
+    // 욕실 (bathroom) -- toilet + vanity sink
+    (function(){
+      const r = roomByName['욕실'];
+      const x0=r.x0, z0=r.z0, w=r.x1-r.x0, d=r.z1-r.z0;
+      // vanity sink along left wall
+      box(furnitureGroup, COL.white, 0.55, 0.5, 0.45, x0+0.35, 0.25, z0+0.35, true);
+      box(furnitureGroup, COL.chrome, 0.1, 0.35, 0.08, x0+0.35, 0.68, z0+0.55, false);
+      // toilet along right wall
+      box(furnitureGroup, COL.white, 0.4, 0.38, 0.5, x0+w-0.35, 0.19, z0+d-0.35, true);
+      box(furnitureGroup, COL.white, 0.3, 0.18, 0.18, x0+w-0.35, 0.47, z0+d-0.55, false);
+    })();
+
     scene.add(tintGroup);
     scene.add(wallGroup);
     scene.add(labelGroup);
+    scene.add(furnitureGroup);
 
     function animate(){
       requestAnimationFrame(animate);
@@ -700,14 +791,10 @@
       e.target.textContent = wallGroup.visible ? '벽 숨기기' : '벽 보이기';
       e.target.classList.toggle('active', !wallGroup.visible);
     });
-    document.getElementById('btnTogglePhoto').addEventListener('click', (e)=>{
-      photoMode = !photoMode;
-      wallGroup.children.forEach(obj=>{
-        if (obj.isMesh && obj.userData.plainColor){
-          obj.material = photoMode ? wallMatPhoto : wallMatPlain;
-        }
-      });
-      e.target.textContent = photoMode ? '내부 사진 끄기' : '내부 사진 켜기';
+    document.getElementById('btnToggleFurniture').addEventListener('click', (e)=>{
+      furnitureGroup.visible = !furnitureGroup.visible;
+      e.target.textContent = furnitureGroup.visible ? '가구 숨기기' : '가구 보이기';
+      e.target.classList.toggle('active', !furnitureGroup.visible);
     });
   })();
 </script>
