@@ -1,0 +1,974 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>워크스페이스(빌드어스) · AI 병원 인테리어 3D 초안</title>
+<meta name="description" content="평면도 + 고객 체크리스트 → AI 분석 → 3D 완공 예상 모델 + 다음 체크리스트 → 보완 루프" />
+<style>
+:root{--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--bg:#f1f5f9;--brand:#0f766e;--red:#e11d2a;--panel:430px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+body{display:flex;flex-direction:column;overflow:hidden}
+header{height:58px;flex:none;display:flex;align-items:center;gap:14px;padding:0 16px;background:#0b1220;color:#fff}
+.brand{font-weight:800;font-size:15px;white-space:nowrap;line-height:1.2}
+.brand small{display:block;font-weight:500;font-size:11px;color:#94a3b8}
+nav{display:flex;gap:4px;overflow-x:auto;flex:1;scrollbar-width:none}
+nav button{background:transparent;border:0;color:#cbd5e1;border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+nav button .n{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:50%;background:#334155;color:#fff;font-size:11px;margin-right:6px}
+nav button.on{background:#fff;color:#0b1220;font-weight:700}
+nav button.on .n{background:var(--brand)}
+nav button.done .n{background:#16a34a}
+nav button:disabled{opacity:.35;cursor:not-allowed}
+#verBadge{font-size:12px;color:#cbd5e1;white-space:nowrap;background:#1e293b;border-radius:999px;padding:5px 10px}
+main{flex:1;display:flex;min-height:0}
+#panel{width:var(--panel);flex:none;overflow:auto;background:#fff;border-right:1px solid var(--line);padding:18px 18px 40px}
+#stage{flex:1;position:relative;min-width:0;overflow:hidden}
+#stage canvas{display:block}
+h2{font-size:18px;margin:0 0 4px}
+h3{font-size:14px;margin:18px 0 8px}
+p.lead{color:var(--mut);font-size:13px;margin:0 0 14px;line-height:1.55}
+.small{font-size:12px;color:var(--mut);line-height:1.5}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0;background:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:9px 14px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--ink)}
+.btn:hover{background:#f8fafc}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
+.btn.pri:hover{background:#115e59}
+.btn.block{width:100%;margin-top:14px}
+.row{display:flex;gap:8px;align-items:center}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.plan{border:2px solid var(--line);border-radius:12px;padding:8px;cursor:pointer;background:#fff;text-align:left;font:inherit}
+.plan.on{border-color:var(--brand);box-shadow:0 0 0 3px rgba(15,118,110,.15)}
+.plan img{width:100%;aspect-ratio:47/27;object-fit:contain;background:#f8fafc;border-radius:8px;display:block}
+.plan b{display:block;margin-top:6px;font-size:13.5px}
+.plan span{font-size:11.5px;color:var(--mut)}
+.field{margin:12px 0}
+.field>label{display:block;font-size:12.5px;font-weight:700;margin-bottom:6px}
+.field .hint{font-weight:400;color:var(--mut);font-size:11.5px;margin-left:4px}
+select,input[type=number],textarea{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:8px 10px;font:inherit;font-size:13.5px;background:#fff}
+textarea{min-height:64px;resize:vertical}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opt{border:1px solid #cbd5e1;border-radius:999px;padding:6px 11px;font-size:12.5px;cursor:pointer;background:#fff;user-select:none}
+.opt.on{background:#0f172a;border-color:#0f172a;color:#fff}
+.opt.ai{box-shadow:inset 0 0 0 2px #14b8a6}
+table{width:100%;border-collapse:collapse;font-size:12px}
+td,th{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top}
+th{color:#475569;font-weight:600;background:#f8fafc}
+.b{display:inline-block;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap}
+.hi{background:#dcfce7;color:#166534}.md{background:#fef9c3;color:#854d0e}.lo{background:#ffedd5;color:#9a3412}.na{background:#e2e8f0;color:#334155}
+.score{display:flex;gap:8px;margin:6px 0 10px}
+.score div{flex:1;border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;background:#f8fafc}
+.score b{display:block;font-size:19px}
+.score span{font-size:10.5px;color:var(--mut)}
+.issue{border-left:4px solid #3b82f6;background:#eff6ff;border-radius:8px;padding:9px 11px;margin:7px 0;font-size:12.5px;line-height:1.5}
+.issue.high{border-color:#f97316;background:#fff7ed}
+.issue.mid{border-color:#eab308;background:#fefce8}
+.issue.ok{border-color:#16a34a;background:#f0fdf4}
+.issue b{display:block;font-size:13px;margin-bottom:2px}
+.issue .sug{color:#0f766e;margin-top:3px}
+.bar{height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--brand)}
+.item{border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin:9px 0}
+.item.locked{background:#f8fafc;opacity:.8}
+.item .t{font-weight:700;font-size:13.5px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.item .why{font-size:11.5px;color:var(--mut);margin:3px 0 8px;line-height:1.45}
+.lock{font-size:11.5px;font-weight:500;color:#475569;display:flex;gap:4px;align-items:center;white-space:nowrap;cursor:pointer}
+.chg{font-size:12.5px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.chg em{font-style:normal;color:#0f766e;font-weight:700}
+.vers{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.vers button{border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer}
+.vers button.on{background:#0f172a;color:#fff;border-color:#0f172a}
+.loading{display:flex;flex-direction:column;gap:8px;margin:14px 0}
+.loading div{font-size:12.5px;color:var(--mut)}
+.loading div.done{color:#166534}
+.flowtag{display:inline-flex;align-items:center;gap:5px;font-size:12px;margin:2px 8px 2px 0}
+.flowtag i{width:16px;height:5px;border-radius:3px;display:inline-block}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid rgba(0,0,0,.15);vertical-align:middle}
+/* viewer overlays */
+#tools{position:absolute;left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;z-index:3;max-width:calc(100% - 250px)}
+#tools button{border:1px solid #cbd5e1;background:rgba(255,255,255,.95);border-radius:9px;padding:6px 10px;font:inherit;font-size:12.5px;cursor:pointer}
+#tools button.on{background:#0f172a;color:#fff;border-color:#0f172a}
+#layers{position:absolute;right:12px;top:12px;width:228px;background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12.5px;z-index:3;box-shadow:0 8px 24px rgba(15,23,42,.1);max-height:calc(100% - 24px);overflow:auto}
+#layers .h{font-weight:800;font-size:12px;display:flex;justify-content:space-between;cursor:pointer}
+#layers label{display:flex;gap:7px;align-items:center;padding:2.5px 0;cursor:pointer}
+#layers .sec{font-size:11px;color:var(--mut);margin-top:7px}
+#layers.min .body{display:none}
+#legend{position:absolute;left:12px;bottom:12px;background:rgba(255,255,255,.95);border:1px solid var(--line);border-radius:12px;padding:8px 11px;font-size:11.5px;z-index:3;max-width:min(560px,calc(100% - 24px))}
+#legend .g{display:flex;flex-wrap:wrap;gap:4px 12px}
+#legend .g span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+#modeTag{position:absolute;left:12px;top:52px;z-index:2;background:rgba(15,23,42,.82);color:#fff;font-size:12px;border-radius:999px;padding:6px 12px;white-space:nowrap;pointer-events:none}
+#info{position:absolute;right:12px;bottom:12px;width:270px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(15,23,42,.14);padding:12px;font-size:12.5px;display:none;z-index:4}
+#info .x{position:absolute;right:6px;top:4px;border:none;background:none;font-size:18px;cursor:pointer;color:#475569}
+#info textarea{min-height:52px;font-size:12.5px;margin-top:6px}
+.lbl{font-size:11px;background:rgba(255,255,255,.92);border:1px solid rgba(15,23,42,.15);border-left:4px solid #999;border-radius:6px;padding:2px 6px;text-align:center;line-height:1.25;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.lbl b{display:block;font-size:11.5px}
+.lbl span{color:#475569;font-size:10px}
+.lbl.chg{border-color:#f59e0b;box-shadow:0 0 0 2px #fde68a}
+.slbl{font-size:10.5px;font-weight:700;color:#fff;background:var(--red);border-radius:5px;padding:2px 6px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.slbl.c{background:rgba(239,68,68,.78)}
+.nlbl{font-size:10.5px;font-weight:700;color:#0f172a;background:#fde68a;border-radius:5px;padding:2px 6px;white-space:nowrap}
+#err{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#fff;font-size:14px;z-index:9;padding:20px;text-align:center}
+@media (max-width:900px){
+  main{flex-direction:column}
+  #stage{flex:none;height:50vh;order:-1}
+  #panel{width:auto;flex:1;border-right:none;border-top:1px solid var(--line)}
+  header .brand small{display:none}
+  #layers{width:190px}
+  #layers:not(.open) .body{display:none}
+  #tools{max-width:calc(100% - 215px)}
+  #legend{display:none}
+  #modeTag{display:none}
+  #verBadge{display:none}
+  #info{left:12px;right:12px;width:auto}
+}
+</style>
+<script>window.PLAN_IMG = { p01: 'plan01.png', p03: 'plan03.png' };</script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<header>
+  <div class="brand">워크스페이스(빌드어스)<small>AI 병원 인테리어 3D 초안</small></div>
+  <nav id="nav"></nav>
+  <div id="verBadge">초안 없음</div>
+</header>
+<main>
+  <section id="panel"></section>
+  <section id="stage">
+    <div id="tools">
+      <button data-view="iso" class="on">3D</button><button data-view="top">평면</button><button data-view="front">정면</button>
+      <button id="modeBtn">카테고리 색상</button><button id="spinBtn">자동 회전</button>
+    </div>
+    <div id="layers"><div class="h" id="layersHead"><span>표시 레이어</span><span id="layersToggle">−</span></div><div class="body" id="layersBody"></div></div>
+    <div id="legend"></div>
+    <div id="modeTag"></div>
+    <div id="info"></div>
+    <div id="err">3D 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.</div>
+  </section>
+</main>
+<script>setTimeout(()=>{ if(!window.__ok) document.getElementById('err').style.display='flex'; }, 15000);</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+window.__ok = true;
+
+/* =========================================================
+   1. 평면도 데이터 (PDF 평면도에서 픽셀 측정으로 추출, 단위 m)
+   ========================================================= */
+const CAT = {
+  clinic:  { name: '외래 진료', color: '#bfdbfe' },
+  public:  { name: '접수·대기·환자 편의', color: '#fef08a' },
+  imaging: { name: '영상의학 검사', color: '#ddd6fe' },
+  proc:    { name: '처치·채혈·회복', color: '#99f6e4' },
+  staff:   { name: '의료진 업무·지원', color: '#d9f99d' },
+  service: { name: '청결·오물 (감염관리)', color: '#fed7aa' },
+  core:    { name: '수직 코어 (계단·EV)', color: '#cbd5e1' },
+  corrP:   { name: '환자·공용 복도', color: '#f8fafc' },
+  corrS:   { name: '직원 전용 복도', color: '#dbe4f0' },
+};
+const ACTORS = {
+  doctor:    { name: '의사', color: '#1d4ed8', h: 0.55, k: 0 },
+  nurse:     { name: '간호사', color: '#c026d3', h: 0.8, k: 1 },
+  logistics: { name: '물류·환경', color: '#57534e', h: 0.3, k: 2 },
+  patient:   { name: '환자', color: '#059669', h: 1.05, k: 3 },
+  guardian:  { name: '보호자', color: '#f59e0b', h: 1.3, k: 4 },
+};
+const STAFF_ACTORS = ['doctor', 'nurse', 'logistics'];
+const RM = (name, x, y, w, d, cat, type, corr, pos, wall, dw = 1.3) => ({ key: name, name, x, y, w, d, cat, type, cx: x + w / 2, cy: y + d / 2, door: { corr, pos, wall, w: dw } });
+
+const PLANS = {
+  p01: {
+    id: 'p01', no: '01', title: '종합병원', sub: '외래 및 영상검사층', ref: '세브란스병원 4층', W: 46, D: 26, img: window.PLAN_IMG.p01, imgSize: [47, 27],
+    pxNote: '2400px 렌더링, 1px ≈ 25 mm',
+    depts: ['종합 외래·영상검사', '내과', '가정의학과', '정형외과'],
+    defaults: { dept: '종합 외래·영상검사', clinics: 4, seats: 30 },
+    corrs: {
+      W: { name: '업무·검사 복도', axis: 'x', c: 8.5, width: 3 },
+      C: { name: '연결 복도', axis: 'y', c: 44, width: 4 },
+      M: { name: '외래 주복도', axis: 'x', c: 18, width: 4 },
+    },
+    adj: { W: ['C'], C: ['W', 'M'], M: ['C'] },
+    corrRects: [
+      { name: '업무·검사 복도', x: 0, y: 7, w: 46, d: 3, cat: 'corrS', dim: '폭 3,000', lab: [20, 8.5] },
+      { name: '연결 복도', x: 42, y: 10, w: 4, d: 6, cat: 'corrS', dim: '4,000 × 6,000', lab: [44, 13] },
+      { name: '외래 주복도', x: 0, y: 16, w: 46, d: 4, cat: 'corrP', dim: '폭 4,000', lab: [20, 18] },
+    ],
+    rooms: [
+      RM('직원실', 0, 0, 7, 7, 'staff', 'staffroom', 'W', 2.42, 7), RM('청결물품', 7, 0, 6, 7, 'service', 'clean', 'W', 9.17, 7),
+      RM('오물처리', 13, 0, 5, 7, 'service', 'dirty', 'W', 14.94, 7), RM('판독실', 18, 0, 6, 7, 'staff', 'reading', 'W', 20.17, 7),
+      RM('MRI실', 24, 0, 8, 7, 'imaging', 'mri', 'W', 26.67, 7), RM('장비실', 32, 0, 6, 7, 'staff', 'storage', 'W', 34.18, 7),
+      RM('계단', 38, 0, 8, 7, 'core', 'stair', 'W', 40.68, 7),
+      RM('내시경실', 0, 10, 6, 6, 'proc', 'endo', 'M', 2.19, 16), RM('회복실', 6, 10, 6, 6, 'proc', 'recovery', 'M', 8.19, 16),
+      RM('진료실 4', 12, 10, 5, 6, 'clinic', 'consult', 'M', 13.93, 16), RM('초음파실', 17, 10, 5, 6, 'imaging', 'ultrasound', 'M', 18.93, 16),
+      RM('영상 접수', 22, 10, 6, 6, 'imaging', 'imgrecep', 'M', 24.17, 16), RM('X-ray실', 28, 10, 7, 6, 'imaging', 'xray', 'M', 30.44, 16),
+      RM('CT실', 35, 10, 7, 6, 'imaging', 'ct', 'M', 37.42, 16),
+      RM('계단·EV', 0, 20, 6, 6, 'core', 'stair', 'M', 2.19, 20), RM('접수·대기', 6, 20, 9, 6, 'public', 'reception', 'M', 8.92, 20),
+      RM('진료실 1', 15, 20, 5, 6, 'clinic', 'consult', 'M', 16.94, 20), RM('진료실 2', 20, 20, 5, 6, 'clinic', 'consult', 'M', 21.92, 20),
+      RM('진료실 3', 25, 20, 5, 6, 'clinic', 'consult', 'M', 26.93, 20), RM('채혈실', 30, 20, 6, 6, 'proc', 'blood', 'M', 32.19, 20),
+      RM('화장실', 36, 20, 6, 6, 'public', 'toilet', 'M', 38.18, 20), RM('출입홀', 42, 20, 4, 6, 'public', 'lobby', 'M', 43.69, 20),
+    ],
+    walls: (() => {
+      const T = [2.42, 9.17, 14.94, 20.17, 26.67, 34.18, 40.68], Mi = [2.19, 8.19, 13.93, 18.93, 24.17, 30.44, 37.42], B = [2.19, 8.92, 16.94, 21.92, 26.93, 32.19, 38.18, 43.69];
+      const w = [[0, 0, 46, 0, 'ext'], [0, 26, 46, 26, 'ext'], [0, 0, 0, 26, 'ext'], [46, 0, 46, 26, 'ext'],
+        [0, 7, 38, 7, 'corr', T], [38, 7, 46, 7, 'core', T], [0, 10, 42, 10, 'corr'], [0, 16, 42, 16, 'corr', Mi],
+        [0, 20, 6, 20, 'core', B], [6, 20, 46, 20, 'corr', B], [38, 0, 38, 7, 'core'], [6, 20, 6, 26, 'core']];
+      [7, 13, 18, 24, 32].forEach(x => w.push([x, 0, x, 7, 'part']));
+      [6, 12, 17, 22, 28, 35, 42].forEach(x => w.push([x, 10, x, 16, 'part']));
+      [15, 20, 25, 30, 36, 42].forEach(x => w.push([x, 20, x, 26, 'part']));
+      return w;
+    })(),
+    stairs: [
+      { f1: [39.0, 42.6, 0.6, 1.9], land: [42.6, 44.3, 0.6, 3.4], f2: [42.6, 39.0, 2.1, 3.4] },
+      { f1: [0.6, 3.4, 24.6, 25.7], land: [3.4, 4.7, 23.2, 25.7], f2: [3.4, 0.6, 23.2, 24.4] },
+    ],
+    ev: { x: 3.8, y: 20.6, w: 1.9, d: 2.0 },
+    structLabels: [['주계단 (확정)', 41.5, 2.2, 3.4, 'slbl', 'struct'], ['주계단 (확정)', 2.0, 25.2, 0.5, 'slbl', 'struct'],
+      ['EV 코어 (위치 추정)', 4.75, 21.6, 3.6, 'slbl c', 'struct'], ['외벽 · 추정 내력벽', 23, 0, 3.4, 'slbl', 'struct'],
+      ['바닥 슬래브', 30, 26.2, -0.15, 'slbl', 'struct'], ['복도변 연속벽 (후보)', 30, 10, 3.4, 'slbl c', 'cand']],
+    actors: {
+      doctor: [['직원실', '판독실', '진료실 4', '진료실 2', '내시경실']],
+      nurse: [['직원실', '청결물품', '채혈실', '회복실', '내시경실', '오물처리']],
+      logistics: [['계단', '청결물품', '채혈실', '회복실', '오물처리', '계단']],
+      patient: [['출입홀', '접수·대기', '진료실 1', '채혈실', '영상 접수', 'CT실', '계단·EV'], ['계단·EV', '접수·대기', '영상 접수', 'MRI실', '출입홀']],
+      guardian: [['출입홀', '접수·대기', '화장실', '회복실', '계단·EV']],
+    },
+    convertible: [
+      { room: '초음파실', label: '초음파실을 진료실 5로 전환', note: '진료실과 같은 5,000×6,000, 외래 주복도에 면함. 초음파는 영상 접수 연계로 이전 필요.' },
+      { room: '장비실', label: '장비실을 진료실 5로 전환', note: '업무·검사 복도에 면해 환자가 직원 복도로 들어오게 됨.' },
+    ],
+    findings: [
+      ['sep', '가운데 열 7실(내시경실~CT실)은 문이 외래 주복도 쪽에만 있어 의사·간호사가 환자 복도로 진입합니다.'],
+      ['sep', 'MRI실은 업무·검사 복도에 면해 MRI 환자가 직원 복도를 이용합니다.'],
+      ['info', '두 복도는 동측 연결부(4,000×6,000)로만 이어집니다.'],
+      ['infect', '채혈·회복실 오물 수거가 외래 주복도를 지납니다.'],
+      ['info', '출입홀 바깥쪽 출입구는 도면에 표기되어 있지 않습니다.'],
+    ],
+    accuracy: {
+      cards: [['100%', '형상 일치<br>(벽·실·문)'], ['≤13mm', '벽 중심선<br>위치 오차'], ['1 / 6', '법정 요소 중<br>도면으로 확정']],
+      rows: [['실 배치·치수', '22/22실, 복도 3구간 도면 치수와 일치', 'hi', '높음'], ['출입문', '22/22 개구부 검출', 'hi', '높음'],
+        ['주계단', '2/2 (계단, 계단·EV): 실명 + 계단 기호', 'hi', '확정'], ['외벽', '외곽선이 내부선보다 굵음(4px vs 3px). 두께·재료 표기 없어 내력벽은 추정', 'md', '중간'],
+        ['계단·EV 코어벽', '계단실 구획벽을 코어로 추정, EV 위치 미표기', 'md', '중간'], ['바닥 슬래브', '표기 없음. 참고 사례가 4층이라 최하층 아님으로 가정', 'md', '중간'],
+        ['복도변 연속벽', '4줄(y=7·10·16·20 m), 내력벽 후보일 뿐', 'lo', '낮음'], ['기둥·보', '도면에 없음 → 인식 불가', 'na', '판단 불가']],
+    },
+  },
+  p03: {
+    id: 'p03', no: '03', title: '의원', sub: '내과 외래층', ref: '성모하이내과의원 4층', W: 21, D: 12, img: window.PLAN_IMG.p03, imgSize: [22, 13],
+    pxNote: '2400px 렌더링, 1px ≈ 12 mm',
+    depts: ['내과', '가정의학과', '이비인후과', '소아청소년과'],
+    defaults: { dept: '내과', clinics: 2, seats: 14 },
+    corrs: {
+      H: { name: '진료 복도', axis: 'x', c: 5.8, width: 2.4 },
+      V: { name: '연결복도', axis: 'y', c: 15.2, width: 2.4 },
+    },
+    adj: { H: ['V'], V: ['H'] },
+    corrRects: [
+      { name: '진료 복도', x: 0, y: 4.6, w: 14, d: 2.4, cat: 'corrP', dim: '폭 2,400', lab: [7, 5.8] },
+      { name: '연결복도', x: 14, y: 0, w: 2.4, d: 12, cat: 'corrP', dim: '폭 2,400', lab: [15.2, 9.3] },
+    ],
+    rooms: [
+      RM('채혈·검사', 0, 0, 4, 4.6, 'proc', 'blood', 'H', 1.25, 4.6, 1.05), RM('주사실', 4, 0, 4, 4.6, 'proc', 'injection', 'H', 5.25, 4.6, 1.05),
+      RM('수액실', 8, 0, 6, 4.6, 'proc', 'iv', 'H', 9.6, 4.6, 1.05),
+      RM('접수·대기', 0, 7, 6, 5, 'public', 'reception', 'H', 1.61, 7, 1.05), RM('진료실 1', 6, 7, 4, 5, 'clinic', 'consult', 'H', 7.25, 7, 1.05),
+      RM('진료실 2', 10, 7, 4, 5, 'clinic', 'consult', 'H', 11.25, 7, 1.05),
+      RM('직원실', 16.4, 0, 4.6, 3, 'staff', 'staffroom', 'V', 1.94, 16.4, 1.03), RM('화장실', 16.4, 3, 4.6, 4, 'public', 'toilet', 'V', 5.75, 16.4, 1.05),
+      RM('EV 홀', 16.4, 7, 4.6, 5, 'core', 'evhall', 'V', 10.35, 16.4, 1.5),
+    ],
+    walls: [[0, 0, 14, 0, 'ext'], [16.4, 0, 21, 0, 'ext'], [0, 12, 14, 12, 'ext'], [16.4, 12, 21, 12, 'ext'], [0, 0, 0, 4.6, 'ext'], [0, 7, 0, 12, 'ext'], [21, 0, 21, 12, 'ext'],
+      [0, 4.6, 14, 4.6, 'corr', [[1.25, 1.05], [5.25, 1.05], [9.6, 1.05]]], [0, 7, 14, 7, 'corr', [[1.61, 1.05], [7.25, 1.05], [11.25, 1.05]]],
+      [14, 0, 14, 4.6, 'corr'], [14, 7, 14, 12, 'corr'], [16.4, 0, 16.4, 12, 'corr', [[1.94, 1.03], [5.75, 1.05], [10.35, 1.5]]],
+      [4, 0, 4, 4.6, 'part'], [8, 0, 8, 4.6, 'part'], [6, 7, 6, 12, 'part'], [10, 7, 10, 12, 'part'], [16.4, 3, 21, 3, 'part'], [16.4, 7, 21, 7, 'part']],
+    stairs: [], ev: null,
+    structLabels: [['외벽 · 추정 내력벽 (선 굵기 구분 없음)', 7, 0, 3.4, 'slbl c', 'struct'], ['바닥 슬래브', 7, 12.2, -0.15, 'slbl', 'struct'],
+      ['주계단: 이 평면에 없음', 18.7, 9.5, 3.4, 'slbl c', 'struct'], ['복도변 연속벽 (후보)', 15.2, 4.6, 3.4, 'slbl c', 'cand']],
+    actors: {
+      doctor: [['직원실', '진료실 1', '진료실 2', '수액실']],
+      nurse: [['직원실', '채혈·검사', '주사실', '수액실', '접수·대기']],
+      logistics: [['EV 홀', '수액실', '주사실', '채혈·검사', 'EV 홀']],
+      patient: [['EV 홀', '접수·대기', '진료실 1', '채혈·검사', '주사실', '수액실', '화장실', 'EV 홀']],
+      guardian: [['EV 홀', '접수·대기', '수액실', 'EV 홀']],
+    },
+    convertible: [
+      { room: '주사실', label: '주사실을 진료실 3으로 전환', note: '주사 업무를 채혈·검사실과 통합 운영. 칸막이벽만 관련되어 구조 영향 없음.' },
+      { room: '직원실', label: '직원실을 진료실 3으로 전환', note: '4,600×3,000(13.8 m²)으로 기존 진료실(20 m²)보다 작고 직원 휴게 공간이 사라짐.' },
+    ],
+    findings: [
+      ['sep', '복도가 하나(진료 복도 + 연결복도)뿐이라 환자·의료진·물류 동선이 모두 같은 복도를 씁니다.'],
+      ['infect', '오물처리실이 없어 폐기물이 EV 홀로 반출됩니다.'],
+      ['info', '진료 복도 서측 끝과 연결복도 남·북 끝에는 벽선이 없습니다(개방 또는 미표기).'],
+      ['info', '계단이 이 평면에 없어 주계단은 평면 밖에 있는 것으로 보입니다.'],
+    ],
+    accuracy: {
+      cards: [['100%', '형상 일치<br>(벽·실·문)'], ['≤6mm', '벽 중심선<br>위치 오차'], ['0 / 6', '법정 요소 중<br>도면으로 확정']],
+      rows: [['실 배치·치수', '9/9실, 복도 2구간 도면 치수와 일치', 'hi', '높음'], ['출입문', '9/9 개구부 검출', 'hi', '높음'],
+        ['주계단', '이 평면에 계단 없음', 'na', '해당 없음'], ['외벽', '외곽선과 내부선 굵기가 같음(5px) → 내력벽 판단 근거 약함', 'lo', '낮음'],
+        ['EV 코어', 'EV 홀만 있고 승강로는 미표기', 'na', '판단 불가'], ['바닥 슬래브', '표기 없음. 참고 사례가 4층이라 최하층 아님으로 가정', 'md', '중간'],
+        ['복도변 연속벽', '진료 복도·연결복도 측 벽, 내력벽 후보일 뿐', 'lo', '낮음'], ['기둥·보', '도면에 없음 → 인식 불가', 'na', '판단 불가']],
+    },
+  },
+};
+Object.values(PLANS).forEach(p => { p.ROOM = Object.fromEntries(p.rooms.map(r => [r.key, r])); p.clinicCount = p.rooms.filter(r => r.type === 'consult').length; });
+
+const STYLES = {
+  warm:    { name: '웜우드 라운지', floor: '#d8c3a2', corr: '#e9dcc6', wall: '#f6efe4', accent: '#a3714a', fabric: '#c98b5b', furn: '#f3ece2' },
+  modern:  { name: '모던 메디컬', floor: '#d9dee5', corr: '#eef1f5', wall: '#fbfcfd', accent: '#5b7fa6', fabric: '#64748b', furn: '#ffffff' },
+  natural: { name: '내추럴 그린', floor: '#d6dcc6', corr: '#ecefe3', wall: '#f4f6ee', accent: '#6b8f5e', fabric: '#8aa77b', furn: '#f7f5ef' },
+  premium: { name: '프리미엄 호텔형', floor: '#a7856a', corr: '#cdb9a0', wall: '#efe6da', accent: '#3f3a36', fabric: '#7b5e47', furn: '#ece3d6' },
+};
+const CCT = { '3000': 0xffe2bd, '4000': 0xfff4e6, '5000': 0xf1f5ff };
+
+/* =========================================================
+   2. 1차 체크리스트 정의
+   ========================================================= */
+const CHECK = [
+  { id: 'dept', label: '진료과', type: 'select', opts: p => [...new Set([...p.depts, '종합 외래·영상검사', '치과'])].map(v => [v, v]) },
+  { id: 'clinics', label: '필요 진료실 수', hint: '수치형', type: 'number', min: 1, max: 8 },
+  { id: 'seats', label: '대기 좌석 수', hint: '수치형', type: 'number', min: 4, max: 80 },
+  { id: 'style', label: '인테리어 스타일', type: 'pills', opts: () => Object.entries(STYLES).map(([k, s]) => [k, s.name]) },
+  { id: 'budget', label: '예산 범위', type: 'pills', opts: () => [['eco', '실속형'], ['std', '표준형'], ['pre', '프리미엄형']] },
+  { id: 'flow', label: '동선 우선순위', type: 'pills', opts: () => [['sep', '환자·의료진 동선 분리'], ['short', '이동거리 최소화'], ['guardian', '보호자 편의']] },
+  { id: 'infection', label: '감염관리 수준', type: 'pills', opts: () => [['normal', '일반'], ['strict', '강화 (청결/오물 동선 분리)']] },
+  { id: 'floorMat', label: '바닥재', hint: '비워두면 AI가 기본값 제안', type: 'pills', opts: () => [['tile', '논슬립 타일'], ['sheet', 'PVC 시트'], ['wood', '우드 패턴 시트']], optional: true },
+  { id: 'lighting', label: '조명 방식', hint: '비워두면 AI가 기본값 제안', type: 'pills', opts: () => [['down', '밝은 다운라이트'], ['indirect', '간접조명(코브) 중심']], optional: true },
+  { id: 'extras', label: '필수 장비·가구', hint: '복수 선택', type: 'multi', opts: () => [['kiosk', '무인 접수 키오스크'], ['tv', '대기 TV·안내 모니터'], ['plants', '식물 플랜터']] },
+  { id: 'request', label: '추가 요청 (주관식)', hint: '예: 진료실 하나 더, 프라이버시 중요', type: 'text' },
+];
+const defaultChecklist = p => ({ dept: p.defaults.dept, clinics: p.defaults.clinics, seats: p.defaults.seats, style: 'warm', budget: 'std', flow: 'sep', infection: 'normal', floorMat: '', lighting: '', extras: ['plants'], request: '' });
+
+/* =========================================================
+   3. 상태 (localStorage 저장)
+   ========================================================= */
+const KEY = 'buildus-hospital-ai-v1';
+let S = load() || fresh('p01');
+function fresh(pid) { return { planId: pid, step: 1, maxStep: 2, checklist: defaultChecklist(PLANS[pid]), analysis: null, items: [], answers: {}, locks: {}, versions: [], viewVer: null, comments: {} }; }
+function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && PLANS[s.planId] ? s : null; } catch { return null; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+const PLAN = () => PLANS[S.planId];
+const V = { mode: 'interior', struct: true, cand: true, part: true, labels: true, furn: true, plan: false, fullH: false, anim: true, flows: Object.fromEntries(Object.keys(ACTORS).map(k => [k, true])) };
+
+/* =========================================================
+   4. AI 엔진 (규칙 기반): 체크리스트 분석 → 다음 체크리스트 → 3D 파라미터
+   ========================================================= */
+function frameOf(plan, r) {
+  const c = plan.corrs[r.door.corr];
+  const f = c.axis === 'x' ? [0, r.door.wall > r.cy ? 1 : -1] : [r.door.wall > r.cx ? 1 : -1, 0];
+  const rr = [-f[1], f[0]];
+  const depth = f[0] ? r.w : r.d, width = f[0] ? r.d : r.w;
+  const dp = c.axis === 'x' ? [r.door.pos, r.door.wall] : [r.door.wall, r.door.pos];
+  return { r, f, rr, depth, width, doorA: (dp[0] - r.cx) * rr[0] + (dp[1] - r.cy) * rr[1] };
+}
+function seatGrid(Fr) {
+  const B = -Fr.depth / 2, bs = B + 2.6, be = Fr.depth / 2 - 1.1, hw = Fr.width / 2 - 0.7;
+  const rows = Math.max(1, Math.floor((be - bs) / 1.25) + 1), per = Math.max(1, Math.floor((2 * hw) / 0.6) + 1);
+  return { rows, per, cap: rows * per, bs, hw };
+}
+function receptionCap(plan) { const r = plan.rooms.find(x => x.type === 'reception'); return seatGrid(frameOf(plan, r)).cap; }
+
+function analyze(plan, cl) {
+  const out = { missing: [], issues: [], notes: [], parsed: [] };
+  const req = (cl.request || '').trim();
+  let clinics = +cl.clinics, privacyPref = null;
+  if (/진료실/.test(req) && /(추가|더|하나|늘)/.test(req)) { if (clinics <= plan.clinicCount) clinics = plan.clinicCount + 1; out.parsed.push("'진료실 추가' 요청 인식 → 필요 진료실 " + clinics + '개로 반영'); }
+  if (/(프라이버시|사생활|시선|조용)/.test(req)) { privacyPref = 'solid'; out.parsed.push("'프라이버시' 요청 인식 → 출입문 불투명 도어 우선 제안"); }
+  if (/(밝|화사)/.test(req)) out.parsed.push("'밝게' 요청 인식 → 조명 색온도 4000K 이상 제안");
+  out.clinics = clinics; out.privacyPref = privacyPref; out.bright = /(밝|화사)/.test(req);
+  const fields = CHECK.filter(c => c.id !== 'request');
+  const filled = fields.filter(c => { const v = cl[c.id]; return Array.isArray(v) ? true : v !== '' && v != null; }).length;
+  out.completeness = Math.round(filled / fields.length * 100);
+  if (!cl.floorMat) out.missing.push(['바닥재', '논슬립 타일로 초안 생성 → 다음 체크리스트에서 확정']);
+  if (!cl.lighting) out.missing.push(['조명 방식', '다운라이트 중심으로 초안 생성 → 다음 체크리스트에서 확정']);
+  // 진료과-평면 정합성
+  if (!plan.depts.includes(cl.dept)) out.issues.push({ lv: 'high', t: `진료과(${cl.dept})와 평면도 구성이 맞지 않음`, d: plan.id === 'p03' ? '이 평면에는 영상검사실·치과 진료 공간이 없습니다.' : '이 평면은 외래·영상검사 중심 구성이라 해당 진료과 전용 실(예: 치과 유닛 체어 공간)이 없습니다.', s: '평면도를 바꾸거나 진료과를 다시 선택해 주세요.' });
+  // 진료실 수
+  out.clinicNeed = Math.max(0, clinics - plan.clinicCount);
+  if (out.clinicNeed > 0) {
+    const ok = out.clinicNeed <= 1;
+    out.issues.push({ lv: 'high', t: `진료실 ${clinics}개 요청 > 평면도 ${plan.clinicCount}개`, d: '평면도 면적·벽체 한계로 그대로는 불가합니다. 주요구조부(빨강)는 유지하고 칸막이벽 실만 용도 전환할 수 있습니다.' + (ok ? '' : ' 2개 이상 추가는 이 평면에서 대안이 부족합니다.'), s: '다음 체크리스트에서 전환 후보(' + plan.convertible.map(c => c.room).join(', ') + ') 중 선택' });
+  }
+  // 좌석
+  out.cap = receptionCap(plan);
+  out.seatConflict = +cl.seats > out.cap;
+  if (out.seatConflict) out.issues.push({ lv: 'mid', t: `대기 좌석 ${cl.seats}석 > 접수·대기 배치 가능 ${out.cap}석`, d: '접수 데스크와 통로를 뺀 면적에 좌석 0.6 m 간격, 열 간격 1.25 m로 배치했을 때 기준입니다.', s: plan.id === 'p01' ? `${out.cap}석으로 줄이거나 외래 주복도(폭 4,000)에 벤치 추가` : `${out.cap}석으로 조정 권장 (복도 폭 2,400이라 벤치 추가는 통행 폭 부족 우려)` });
+  else out.issues.push({ lv: 'ok', t: `대기 좌석 ${cl.seats}석 배치 가능 (최대 ${out.cap}석)`, d: '접수·대기 실 안에서 모두 배치됩니다.' });
+  // 동선
+  const sepF = plan.findings.filter(f => f[0] === 'sep');
+  if (cl.flow === 'sep') sepF.forEach(f => out.issues.push({ lv: 'high', t: '동선 분리 요구와 평면 충돌', d: f[1], s: '평면 변경 없이 가능한 대안(사인·유도선·운영 시간 분리)을 다음 체크리스트에 넣었습니다.' }));
+  else sepF.forEach(f => out.issues.push({ lv: 'info', t: '동선 참고', d: f[1] }));
+  // 감염
+  const infF = plan.findings.filter(f => f[0] === 'infect');
+  infF.forEach(f => out.issues.push({ lv: cl.infection === 'strict' ? 'high' : 'mid', t: '청결/오물 동선', d: f[1], s: '다음 체크리스트에서 오물 처리 방식 선택' }));
+  // 예산-스타일
+  out.premiumConflict = cl.budget === 'eco' && cl.style === 'premium';
+  if (out.premiumConflict) out.issues.push({ lv: 'mid', t: '실속형 예산 + 프리미엄 호텔형 스타일', d: '전체 공간에 프리미엄 마감을 적용하면 예산 범위를 넘을 가능성이 큽니다.', s: '프리미엄 마감을 접수·대기에만 적용하는 안을 다음 체크리스트에 넣었습니다.' });
+  if (plan.id === 'p01') out.issues.push({ lv: 'info', t: '방사선·RF 차폐', d: 'MRI·CT·X-ray실 차폐는 구조가 아니라 마감·설비 사양입니다. 장비 제조사 사양에 따라 별도 설계가 필요합니다.' });
+  out.notes = [
+    '주요구조부(빨강: 주계단·외벽·코어·슬래브)는 인테리어로 변경할 수 없으므로 실 통합·확장은 칸막이벽에서만 제안합니다.',
+    '평면도에 기둥·보가 표기되어 있지 않아 실제 시공 전 구조 도면 확인이 필요합니다.',
+  ];
+  return out;
+}
+
+function buildItems(plan, cl, an) {
+  const it = [];
+  const add = (id, title, why, options, def) => it.push({ id, title, why, options, def });
+  if (!cl.floorMat) add('floorMat', '바닥재 확정', '1차 체크리스트에서 비어 있어 논슬립 타일로 초안을 만들었습니다.', [['tile', '논슬립 타일'], ['sheet', 'PVC 시트'], ['wood', '우드 패턴 시트']], 'tile');
+  if (!cl.lighting) add('lighting', '조명 방식 확정', '1차 체크리스트에서 비어 있어 다운라이트 중심으로 초안을 만들었습니다.', [['down', '밝은 다운라이트'], ['indirect', '간접조명(코브) 중심']], 'down');
+  add('cct', '조명 색온도', `스타일(${STYLES[cl.style].name})${an.bright ? '과 "밝게" 요청' : ''}에 맞춰 추천값을 넣었습니다.`, [['3000', '3000K 웜'], ['4000', '4000K 뉴트럴'], ['5000', '5000K 쿨']], an.bright ? '4000' : (['warm', 'premium'].includes(cl.style) ? '3000' : '4000'));
+  if (an.premiumConflict) add('premiumScope', '프리미엄 마감 적용 범위', '실속형 예산과 프리미엄 스타일이 충돌합니다.', [['lobby', '접수·대기만 프리미엄'], ['all', '전체 프리미엄(예산 상향)']], 'lobby');
+  add('waitingLayout', '접수·대기 좌석 배치', '대기 공간 분위기를 결정합니다.', [['rows', '일렬 배치 (회전율)'], ['cluster', '소파형 그룹 배치 (라운지)']], ['warm', 'premium'].includes(cl.style) ? 'cluster' : 'rows');
+  if (an.seatConflict) add('seatsAdj', '대기 좌석 수 조정', `요청 ${cl.seats}석이 접수·대기 배치 가능 ${an.cap}석을 넘습니다.`, plan.id === 'p01' ? [['fit', `${an.cap}석으로 조정`], ['bench', '외래 주복도 벤치 추가']] : [['fit', `${an.cap}석으로 조정`], ['keep', '요청 유지 (혼잡 감수)']], 'fit');
+  if (an.clinicNeed > 0) add('clinicAlt', '추가 진료실 확보 방안', `요청 진료실 ${an.clinics}개 > 평면도 ${plan.clinicCount}개. 칸막이벽 실만 전환 후보로 제안합니다. ` + plan.convertible.map(c => `[${c.room}] ${c.note}`).join(' '), [...plan.convertible.map(c => [c.room, c.label]), ['keep', '현재 진료실 수 유지']], plan.convertible[0].room);
+  add('consultLayout', '진료실 레이아웃', '진료실을 같은 사양으로 할지, 초진 상담형과 재진 처치형으로 나눌지 정합니다.', [['same', '모든 진료실 동일 사양'], ['split', '초진 상담형 / 재진 처치형 구분']], 'same');
+  if (plan.rooms.some(r => r.type === 'iv')) add('ivMix', '수액실 좌석 구성', '수액실(6,000×4,600)을 다인원 회전 중심으로 할지, 개별 부스 비율을 높일지 정합니다.', [['recliner', '리클라이너 위주 (회전율)'], ['mixed', '전동 베드 + 커튼 부스 혼합']], 'recliner');
+  add('privacy', '실 출입문 시선 차단', '복도에서 처치·진료실 내부가 문 열릴 때 보이는 정도를 정합니다.', [['glass', '투명 유리'], ['frosted', '반투명 시트'], ['solid', '불투명 도어']], an.privacyPref || 'frosted');
+  if (plan.id === 'p01') add('imagingWait', '영상검사 대기 위치', '영상 접수(6,000×6,000) 안에는 대기 좌석이 적습니다.', [['bench', '영상 접수 앞 복도 대기 벤치'], ['main', '접수·대기 통합 대기']], 'bench');
+  if (plan.id === 'p01') add('mriPatient', 'MRI 환자 안내 방식', 'MRI실이 업무·검사 복도에 면해 있어 환자가 직원 복도를 지납니다.', [['sign', '바닥 유도선 + 사인'], ['escort', '직원 동행 원칙 (유도선 없음)']], 'sign');
+  if (plan.id === 'p01') add('wasteFlow', '오물 수거 동선', '채혈·회복실 오물 수거가 외래 주복도를 지납니다.', [['time', '수거 시간대 분리 (진료 외 시간)'], ['cartline', '전용 카트 경로 바닥 표시']], cl.infection === 'strict' ? 'cartline' : 'time');
+  else add('wasteFlow', '오물 처리 방식', '오물처리실이 없어 폐기물이 EV 홀로 반출됩니다.', [['staffSplit', '직원실 일부를 오물 보관으로 구획'], ['bin', 'EV 홀 밀폐 수거함 설치']], cl.infection === 'strict' ? 'staffSplit' : 'bin');
+  return it;
+}
+const ans = id => { const it = S.items.find(i => i.id === id); return it ? (S.answers[id] ?? it.def) : undefined; };
+function currentParams() {
+  const cl = S.checklist;
+  return {
+    style: cl.style, premiumScope: ans('premiumScope') || 'all', floorMat: ans('floorMat') || cl.floorMat || 'tile', lighting: ans('lighting') || cl.lighting || 'down',
+    cct: ans('cct') || '4000', waitingLayout: ans('waitingLayout') || 'rows', seats: +cl.seats, seatsAdj: ans('seatsAdj') || 'none', clinicAlt: ans('clinicAlt') || 'keep',
+    consultLayout: ans('consultLayout') || 'same', ivMix: ans('ivMix') || 'recliner', privacy: ans('privacy') || 'frosted', imagingWait: ans('imagingWait') || 'main',
+    mriPatient: ans('mriPatient') || 'escort', wasteFlow: ans('wasteFlow') || 'none', extras: [...(cl.extras || [])], dept: cl.dept,
+  };
+}
+const PARAM_LABEL = { style: '인테리어 스타일', premiumScope: '프리미엄 적용 범위', floorMat: '바닥재', lighting: '조명 방식', cct: '조명 색온도', waitingLayout: '대기 좌석 배치', seats: '대기 좌석 수', seatsAdj: '좌석 조정', clinicAlt: '추가 진료실', consultLayout: '진료실 레이아웃', ivMix: '수액실 구성', privacy: '출입문 시선 차단', imagingWait: '영상검사 대기', mriPatient: 'MRI 환자 안내', wasteFlow: '오물 처리', extras: '장비·가구', dept: '진료과' };
+function valLabel(k, v) {
+  if (k === 'style') return STYLES[v]?.name || v;
+  if (k === 'extras') return v.length ? v.map(x => ({ kiosk: '키오스크', tv: '대기 TV', plants: '식물' }[x])).join(', ') : '없음';
+  for (const it of S.items) if (it.id === k) { const o = it.options.find(o => o[0] === v); if (o) return o[1]; }
+  const c = CHECK.find(c => c.id === k); if (c && c.opts) { const o = c.opts(PLAN()).find(o => o[0] === v); if (o) return o[1]; }
+  return String(v);
+}
+function affectedRooms(plan, k, p) {
+  const T = t => plan.rooms.filter(r => r.type === t).map(r => r.key);
+  return ({ waitingLayout: T('reception'), seats: T('reception'), seatsAdj: T('reception'), consultLayout: T('consult'), ivMix: T('iv'), imagingWait: ['영상 접수'], mriPatient: ['MRI실'],
+    wasteFlow: plan.id === 'p03' ? ['직원실', 'EV 홀'] : ['오물처리'], clinicAlt: plan.convertible.map(c => c.room), premiumScope: T('reception'), extras: T('reception') }[k] || []).filter(x => plan.ROOM[x]);
+}
+function diffParams(a, b, plan) {
+  const out = [];
+  for (const k of Object.keys(b)) {
+    const va = JSON.stringify(a?.[k]), vb = JSON.stringify(b[k]);
+    if (va !== vb) out.push({ k, label: PARAM_LABEL[k] || k, from: a ? valLabel(k, a[k]) : '-', to: valLabel(k, b[k]), rooms: k === 'clinicAlt' ? [b.clinicAlt, a?.clinicAlt].filter(x => x && x !== 'keep') : affectedRooms(plan, k, b) });
+  }
+  return out;
+}
+function effRooms(plan, p) {
+  return plan.rooms.map(r => {
+    if (p && p.clinicAlt !== 'keep' && r.key === p.clinicAlt) return { ...r, name: `진료실 ${plan.clinicCount + 1}`, sub: `(${r.key} 전환)`, cat: 'clinic', type: 'consult' };
+    return r;
+  });
+}
+
+/* =========================================================
+   5. 3D 엔진
+   ========================================================= */
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+const labelRenderer = new CSS2DRenderer();
+Object.assign(labelRenderer.domElement.style, { position: 'absolute', inset: '0', pointerEvents: 'none', zIndex: '1' });
+stage.appendChild(labelRenderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#eef2f7');
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 600);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.08; controls.maxPolarAngle = Math.PI * 0.495; controls.screenSpacePanning = true; controls.autoRotateSpeed = 0.8;
+const hemi = new THREE.HemisphereLight(0xffffff, 0xb8c2d0, 1.6); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; scene.add(sun); scene.add(sun.target);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 300), new THREE.MeshStandardMaterial({ color: '#e3e8ef', roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.31; ground.receiveShadow = true; scene.add(ground);
+const grid = new THREE.GridHelper(200, 100, 0xc5ccd8, 0xd6dce5); grid.position.y = -0.3; scene.add(grid);
+
+let root = null, floorMeshes = [], movers = [], pulses = [], curPlanId = null;
+const texCache = {};
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h); labelRenderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+
+function floorTex(kind, color) {
+  const id = kind + color; if (texCache[id]) return texCache[id];
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const base = new THREE.Color(color); g.fillStyle = '#' + base.getHexString(); g.fillRect(0, 0, 128, 128);
+  if (kind === 'tile') { g.strokeStyle = 'rgba(0,0,0,.13)'; g.lineWidth = 2; g.strokeRect(0, 0, 128, 128); }
+  if (kind === 'sheet') { for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},.06)`; g.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); } }
+  if (kind === 'wood') { for (let i = 0; i < 4; i++) { const l = base.clone().offsetHSL(0, 0, (Math.random() - .5) * .08); g.fillStyle = '#' + l.getHexString(); g.fillRect(0, i * 32, 128, 31); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, i * 32 + 31, 128, 1); g.fillRect((i * 53) % 128, i * 32, 1, 32); } }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return (texCache[id] = t);
+}
+function disposeRoot() {
+  if (!root) return;
+  root.traverse(o => { if (o.isCSS2DObject && o.element.parentNode) o.element.parentNode.removeChild(o.element); if (o.geometry) o.geometry.dispose(); });
+  scene.remove(root); root = null;
+}
+
+function buildScene(opts = {}) {
+  const plan = PLAN();
+  const ver = S.versions.find(v => v.v === S.viewVer) || S.versions[S.versions.length - 1];
+  const p = ver ? ver.params : null;
+  const changed = new Set(ver ? ver.changes.flatMap(c => c.rooms) : []);
+  disposeRoot();
+  root = new THREE.Group(); scene.add(root); floorMeshes = []; movers = []; pulses = [];
+  const W = plan.W, D = plan.D, wx = x => x - W / 2, wz = y => y - D / 2;
+  const wallH = V.fullH ? 3.0 : 1.6, DOOR_H = 2.1;
+  const interior = !!p && V.mode === 'interior';
+  const base = p ? STYLES[p.style] : STYLES.modern;
+  const palFor = r => (p && p.style === 'premium' && p.premiumScope === 'lobby' && !['reception', 'lobby', 'evhall'].includes(r.type)) ? STYLES.modern : base;
+  const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...o });
+  const mRed = M('#e11d2a', { roughness: .55 }), mStair = M('#ff2b2b', { roughness: .45, emissive: '#7a0000', emissiveIntensity: .35 });
+  const mCand = M('#ef4444', { transparent: true, opacity: .42, depthWrite: false });
+  const mPart = interior ? M(base.wall, { roughness: .9, transparent: true, opacity: .93 }) : M('#f8fafc', { roughness: .9, transparent: true, opacity: .55 });
+  const mPlainStruct = interior ? M(base.wall, { roughness: .9 }) : M('#e2e8f0', { roughness: .9 });
+  const eDark = new THREE.LineBasicMaterial({ color: '#334155', transparent: true, opacity: .4 }), eRed = new THREE.LineBasicMaterial({ color: '#7f1d1d', transparent: true, opacity: .6 });
+  const box = (g, mat, x, y, z, sx, sy, sz, edge) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); if (edge) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), edge); e.position.copy(m.position); g.add(e); } return m; };
+  const label = (html, cls, x, h, y, color) => { const el = document.createElement('div'); el.className = cls; el.innerHTML = html; if (color) el.style.borderLeftColor = color; const o = new CSS2DObject(el); o.position.set(wx(x), h, wz(y)); root.add(o); return o; };
+
+  // lights by CCT
+  const cc = new THREE.Color(p ? CCT[p.cct] : 0xffffff);
+  hemi.color.copy(cc); sun.color.copy(cc);
+  const span = Math.max(W, D);
+  sun.position.set(-W * 0.55, span * 1.0, D * 1.1); sun.target.position.set(0, 0, 0);
+  Object.assign(sun.shadow.camera, { left: -span * .8, right: span * .8, top: span * .6, bottom: -span * .6, near: 1, far: span * 4 }); sun.shadow.camera.updateProjectionMatrix();
+
+  // ---- walls ----
+  const typeMat = t => t === 'ext' || t === 'core' ? (V.struct ? [mRed, eRed] : [mPlainStruct, eDark]) : t === 'corr' ? (V.cand ? [mCand, null] : [mPart, eDark]) : [mPart, eDark];
+  const thick = { ext: .3, core: .25, corr: .2, part: .12 };
+  for (const [x1, y1, x2, y2, type, doors = []] of plan.walls) {
+    if (type === 'part' && !V.part) continue;
+    const [mat, edge] = typeMat(type), t = thick[type], horiz = y1 === y2;
+    const a = horiz ? x1 : y1, b = horiz ? x2 : y2, fixed = horiz ? y1 : x1, ext = type === 'ext' ? t / 2 : 0;
+    const ops = doors.map(d => Array.isArray(d) ? d : [d, 1.3]).filter(([c, w]) => c - w / 2 > a && c + w / 2 < b).map(([c, w]) => [c - w / 2, c + w / 2]).sort((p, q) => p[0] - q[0]);
+    const pieces = []; let cur = a;
+    for (const [o1, o2] of ops) { pieces.push([cur, o1, 0, wallH]); if (wallH > DOOR_H) pieces.push([o1, o2, DOOR_H, wallH]); cur = o2; }
+    pieces.push([cur, b, 0, wallH]);
+    for (let [s, e, h0, h1] of pieces) {
+      if (e - s < .01) continue; if (s === a) s -= ext; if (e === b) e += ext;
+      const len = e - s, mid = (s + e) / 2, hh = h1 - h0;
+      if (horiz) box(root, mat, wx(mid), h0 + hh / 2, wz(fixed), len, hh, t, edge); else box(root, mat, wx(fixed), h0 + hh / 2, wz(mid), t, hh, len, edge);
+    }
+  }
+  // slab
+  const slabTop = M('#e5e7eb', { roughness: 1 }), sm = V.struct ? mRed : M('#cbd5e1');
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(W + .3, .3, D + .3), [sm, sm, slabTop, sm, sm, sm]); slab.position.y = -.15; slab.receiveShadow = true; root.add(slab);
+  // stairs & EV
+  const sMat = V.struct ? mStair : M('#cbd5e1'), sEdge = V.struct ? eRed : eDark;
+  const flight = (xa, xb, ya, yb, h0, h1, n = 10) => { const dx = (xb - xa) / n, dh = (h1 - h0) / n; for (let i = 0; i < n; i++) box(root, sMat, wx(xa + dx * i + dx / 2), h0 + dh * (i + 1) - .15, wz((ya + yb) / 2), Math.abs(dx), .3, yb - ya, sEdge); };
+  for (const s of plan.stairs) { flight(...s.f1, 0, 1.5); box(root, sMat, wx((s.land[0] + s.land[1]) / 2), 1.35, wz((s.land[2] + s.land[3]) / 2), s.land[1] - s.land[0], .3, s.land[3] - s.land[2], sEdge); flight(...s.f2, 1.5, 3.0); }
+  if (plan.ev) box(root, M('#e11d2a', { transparent: true, opacity: V.struct ? .28 : .1, depthWrite: false }), wx(plan.ev.x + plan.ev.w / 2), wallH / 2, wz(plan.ev.y + plan.ev.d / 2), plan.ev.w, wallH, plan.ev.d, new THREE.LineBasicMaterial({ color: V.struct ? '#e11d2a' : '#94a3b8' }));
+  for (const [txt, x, y, h, cls, layer] of plan.structLabels) if ((layer === 'struct' ? V.struct : V.cand) && V.labels) label(txt, cls, x, h === 3.4 ? wallH + .4 : h, y);
+
+  // ---- floors ----
+  const rooms = effRooms(plan, p);
+  const fl = (r, isCorr) => {
+    let mat;
+    if (interior) {
+      const pal = palFor(r);
+      const wet = ['toilet', 'dirty'].includes(r.type);
+      const col = isCorr ? pal.corr : wet ? '#cfd6dd' : pal.floor;
+      const kind = wet ? 'tile' : p.floorMat;
+      const t = floorTex(kind, col).clone(); t.needsUpdate = true;
+      const sc = kind === 'wood' ? 0.8 : 0.6; t.repeat.set(r.w / sc, r.d / sc);
+      mat = new THREE.MeshStandardMaterial({ map: t, roughness: .9, emissive: '#000' });
+    } else mat = new THREE.MeshStandardMaterial({ color: CAT[r.cat].color, roughness: .95, emissive: '#000' });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(r.w - .08, r.d - .08), mat);
+    m.rotation.x = -Math.PI / 2; m.position.set(wx(r.x + r.w / 2), isCorr ? .01 : .015, wz(r.y + r.d / 2)); m.receiveShadow = true;
+    m.userData = { room: r, isCorr }; root.add(m); floorMeshes.push(m);
+    if (V.labels) {
+      const lp = r.lab || [r.cx, r.cy];
+      const o = label(`<b>${r.name}</b><span>${r.sub ? r.sub + ' ' : ''}${r.dim || fmtDim(r)}</span>`, 'lbl' + (changed.has(r.key) ? ' chg' : ''), lp[0], .25, lp[1], shade(CAT[r.cat].color));
+    }
+    if (changed.has(r.key) && !isCorr) {
+      const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(r.w - .3, wallH + .1, r.d - .3)), new THREE.LineBasicMaterial({ color: '#f59e0b', transparent: true }));
+      e.position.set(wx(r.cx), (wallH + .1) / 2, wz(r.cy)); root.add(e); pulses.push(e);
+    }
+  };
+  rooms.forEach(r => fl(r, false)); plan.corrRects.forEach(r => fl({ ...r, key: r.name, cx: r.x + r.w / 2, cy: r.y + r.d / 2 }, true));
+
+  // ---- furniture & finishes ----
+  if (p && V.furn) furnish(plan, rooms, p, { root, box, wx, wz, wallH, M, label, palFor, base, eDark });
+
+  // ---- flows ----
+  buildFlows(plan, { wx, wz });
+
+  // ---- original plan overlay ----
+  if (V.plan) {
+    const tex = new THREE.TextureLoader().load(plan.img); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(...plan.imgSize), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+    pm.rotation.x = -Math.PI / 2; pm.position.y = wallH + .04; pm.renderOrder = 10; root.add(pm);
+  }
+  if (curPlanId !== plan.id || opts.resetCam) { curPlanId = plan.id; setView('iso', true); }
+  renderLegend(p);
+}
+const fmtDim = r => `${(r.w * 1000).toLocaleString('en-US')} × ${(r.d * 1000).toLocaleString('en-US')}`;
+function shade(hex) { const c = new THREE.Color(hex); c.offsetHSL(0, .1, -.25); return '#' + c.getHexString(); }
+
+function furnish(plan, rooms, p, K) {
+  const { root, box, wx, wz, wallH, M, label, palFor, eDark } = K;
+  const mats = {};
+  const mm = (k, c, o) => mats[k] || (mats[k] = M(c, o));
+  const white = mm('white', '#ffffff', { roughness: .5 }), dark = mm('dark', '#1f2937', { roughness: .4 }), metal = mm('metal', '#94a3b8', { roughness: .35, metalness: .4 });
+  const wood = mm('wood', '#b08968'), green = mm('green', '#4d7c4f'), pot = mm('pot', '#e7e5e4'), curtain = mm('curtain', '#bae6fd', { transparent: true, opacity: .45, depthWrite: false });
+  const doorMat = { glass: mm('dg', '#bfe3ff', { transparent: true, opacity: .35, depthWrite: false }), frosted: mm('df', '#f1f5f9', { transparent: true, opacity: .82 }), solid: mm('ds', '#a1866b') }[p.privacy];
+  const g = root;
+  for (const r of rooms) {
+    const pal = palFor(r);
+    const fab = mm('fab' + pal.fabric, pal.fabric), acc = mm('acc' + pal.accent, pal.accent), fur = mm('fur' + pal.furn, pal.furn);
+    const Fr = frameOf(plan, r), B = -Fr.depth / 2, Hw = Fr.width / 2;
+    const put = (a, b, sa, sb, h, mat, y0 = 0, edge = null) => { const x = r.cx + Fr.rr[0] * a + Fr.f[0] * b, y = r.cy + Fr.rr[1] * a + Fr.f[1] * b; return box(g, mat, wx(x), y0 + h / 2, wz(y), Fr.f[0] ? sb : sa, h, Fr.f[0] ? sa : sb, edge); };
+    const chair = (a, b, mat, face = 1) => { put(a, b, .5, .5, .45, mat); put(a, b + face * .22, .5, .07, .4, mat, .45); };
+    const plant = (a, b) => { put(a, b, .45, .45, .45, pot); const s = new THREE.Mesh(new THREE.SphereGeometry(.42, 14, 10), green); const x = r.cx + Fr.rr[0] * a + Fr.f[0] * b, y = r.cy + Fr.rr[1] * a + Fr.f[1] * b; s.position.set(wx(x), .85, wz(y)); s.castShadow = true; g.add(s); };
+    const bed = (a, b, curt) => { put(a, b, .85, 1.95, .6, white, 0, eDark); put(a, b - .8, .85, .3, .15, mm('pillow', '#e0f2fe'), .6); if (curt) put(a + .65, b, .03, 2.1, Math.min(1.9, wallH + .3), curtain); };
+    const side = Fr.doorA > 0 ? -1 : 1;
+    // door leaf (open 90°, into room)
+    if (!['stair'].includes(r.type)) { const dw = r.door.w, hinge = Fr.doorA - dw / 2; put(hinge + .03, Fr.depth / 2 - dw / 2, .05, dw, Math.min(DOOR_LEAF, wallH), doorMat); }
+    switch (r.type) {
+      case 'consult': {
+        const idx = rooms.filter(x => x.type === 'consult').indexOf(r);
+        const variant = p.consultLayout === 'split' ? (idx % 2 === 0 ? 'talk' : 'treat') : 'std';
+        put(side * (Hw - 1.0), B + .45, 1.5, .7, .75, wood, 0, eDark); put(side * (Hw - 1.0), B + .3, .55, .06, .35, dark, .75);
+        chair(side * (Hw - 1.0), B + 1.15, fab, 1); chair(side * (Hw - 1.9), B + 1.35, fab, 1);
+        put(-side * (Hw - .45), B + .3, .8, .5, .9, white);
+        if (variant === 'talk') { const t = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, .72, 24), wood); const a = -side * (Hw - 1.1), b = B + 2.1; t.position.set(wx(r.cx + Fr.rr[0] * a + Fr.f[0] * b), .36, wz(r.cy + Fr.rr[1] * a + Fr.f[1] * b)); t.castShadow = true; g.add(t); chair(a, b + .85, fab, 1); chair(a, b - .85, fab, -1); label('초진 상담형', 'nlbl', r.cx, 1.4, r.cy - .6); }
+        else { bed(-side * (Hw - .55), B + 1.7, false); if (variant === 'treat') { put(-side * (Hw - 1.5), B + 1.2, .5, .4, .85, metal); label('재진 처치형', 'nlbl', r.cx, 1.4, r.cy - .6); } }
+        break; }
+      case 'reception': {
+        const dw = Math.min(Fr.width * .5, 4.2);
+        put(0, B + 1.3, dw, .7, 1.05, fur, 0, eDark); put(0, B + 1.3, dw + .05, .75, .05, acc, 1.05);
+        put(0, B + .06, Math.min(Fr.width * .7, 6), .08, Math.min(2.4, wallH), acc);
+        chair(-.6, B + .55, fab, -1); chair(.6, B + .55, fab, -1);
+        const G = seatGrid(Fr); let n = p.seatsAdj === 'fit' ? Math.min(p.seats, G.cap) : Math.min(p.seats, G.cap);
+        if (p.waitingLayout === 'cluster') {
+          const groups = Math.max(1, Math.min(Math.ceil(n / 6), Math.floor((2 * G.hw + .4) / 2.6)));
+          const bm = (G.bs + Fr.depth / 2 - 1.1) / 2;
+          for (let i = 0; i < groups; i++) { const a = -G.hw + 1.1 + i * ((2 * G.hw - 2.2) / Math.max(1, groups - 1 || 1)); const aa = groups === 1 ? 0 : a; put(aa, bm - .8, 2.0, .8, .45, fab); put(aa, bm - 1.15, 2.0, .15, .45, fab, .45); put(aa, bm + .8, 2.0, .8, .45, fab); put(aa, bm + 1.15, 2.0, .15, .45, fab, .45); put(aa, bm, 1.0, .55, .4, wood); }
+        } else {
+          let placed = 0;
+          for (let row = 0; row < G.rows && placed < n; row++) for (let c = 0; c < G.per && placed < n; c++) { chair(-G.hw + c * .6, G.bs + row * 1.25, fab, 1); placed++; }
+        }
+        if (p.extras.includes('kiosk')) put(Fr.doorA + (Fr.doorA > 0 ? -1.3 : 1.3), Fr.depth / 2 - .45, .55, .45, 1.5, dark, 0, eDark);
+        if (p.extras.includes('tv')) put(-Hw + .06, .3, .06, 1.6, .9, dark, Math.max(.6, Math.min(1.1, wallH - .95)));
+        if (p.extras.includes('plants')) { plant(-Hw + .4, B + .4); plant(Hw - .4, B + .4); }
+        break; }
+      case 'blood': { put(0, B + .35, Fr.width - .6, .6, .9, white, 0, eDark); const n = Math.max(1, Math.floor((Fr.width - .8) / 1.4)); for (let i = 0; i < n; i++) { const a = -Hw + .9 + i * ((Fr.width - 1.8) / Math.max(1, n - 1)); put(n === 1 ? 0 : a, B + 1.4, .7, .75, .55, fab); put((n === 1 ? 0 : a) + .45, B + 1.4, .12, .6, .7, fab); } break; }
+      case 'injection': { const n = Math.max(1, Math.floor((Fr.width - .4) / 1.6)); for (let i = 0; i < n; i++) bed(-Hw + .9 + i * 1.6, B + 1.1, i < n - 1); put(Hw - .5, Fr.depth / 2 - 1.2, .6, .5, .9, metal); break; }
+      case 'iv': {
+        const n = Math.max(2, Math.floor((Fr.width - .6) / 1.1));
+        for (let i = 0; i < n; i++) { const a = -Hw + .8 + i * ((Fr.width - 1.6) / (n - 1)); const asBed = p.ivMix === 'mixed' && i < Math.ceil(n / 2);
+          if (asBed) bed(a, B + 1.1, true); else { put(a, B + 1.0, .75, 1.4, .45, fab); put(a, B + .35, .75, .18, .55, fab, .45); }
+          put(a + .45, B + .3, .05, .05, 1.8, metal); }
+        label(p.ivMix === 'mixed' ? '베드+커튼 혼합' : '리클라이너 위주', 'nlbl', r.cx, 1.4, r.cy); break; }
+      case 'recovery': { const n = Math.max(1, Math.floor((Fr.width - .4) / 1.7)); for (let i = 0; i < n; i++) bed(-Hw + 1.0 + i * 1.7, B + 1.15, i < n - 1); break; }
+      case 'endo': { bed(0, 0, false); put(1.3, -.6, .6, .6, 1.6, dark, 0, eDark); put(-1.4, B + .35, 1.8, .55, .9, white); break; }
+      case 'mri': { put(0, -.8, 2.4, 1.4, 2.0, white, 0, eDark); put(0, -.8, .8, 1.45, .8, dark, .6); put(0, .9, .6, 2.4, .75, white, 0, eDark); put(Hw - .5, Fr.depth / 2 - 1.5, .6, 1.2, 1.2, metal); break; }
+      case 'ct': { put(0, -.6, 2.0, .8, 1.9, white, 0, eDark); put(0, -.6, .8, .85, .8, dark, .7); put(0, .9, .55, 2.4, .75, white, 0, eDark); break; }
+      case 'xray': { put(0, 0, .8, 2.2, .8, white, 0, eDark); put(1.2, 0, .3, .3, 2.2, metal); put(.6, 0, 1.2, .25, .2, metal, 2.0); put(-Hw + .4, B + .5, .6, .2, 1.8, metal); break; }
+      case 'ultrasound': { bed(-.5, 0, false); put(.7, -.6, .55, .5, 1.3, dark, 0, eDark); break; }
+      case 'imgrecep': { put(0, B + 1.2, 2.8, .6, 1.05, fur, 0, eDark); put(0, B + 1.2, 2.85, .65, .05, acc, 1.05); for (let i = 0; i < 4; i++) chair(-1.5 + i, B + 2.9, fab, 1); break; }
+      case 'reading': { for (let i = 0; i < 3; i++) { const a = -Hw + 1.0 + i * ((Fr.width - 2) / 2); put(a, B + .45, 1.4, .7, .75, wood); put(a - .3, B + .3, .5, .05, .35, dark, .75); put(a + .3, B + .3, .5, .05, .35, dark, .75); chair(a, B + 1.2, fab, 1); } break; }
+      case 'staffroom': {
+        const n = Math.min(10, Math.floor((Fr.width - .4) / .5));
+        for (let i = 0; i < n; i++) put(-Hw + .45 + i * .5, B + .3, .46, .5, 1.85, mm('locker', '#cbd5e1'), 0, eDark);
+        if (plan.id === 'p03' && p.wasteFlow === 'staffSplit') { put(Hw - 1.2, 0, .1, Fr.depth - .4, Math.min(2.0, wallH), mPartLike(M)); put(Hw - .6, -.2, .6, .6, .8, mm('bin', '#f97316')); put(Hw - .6, .6, .6, .6, .8, mm('bin', '#f97316')); label('오물 보관 구획', 'nlbl', r.cx + (Fr.rr[0] * (Hw - .6)), 1.3, r.cy + (Fr.rr[1] * (Hw - .6))); }
+        else { put(0, .3, 1.4, .8, .74, wood); chair(-.4, -.35, fab, -1); chair(.4, -.35, fab, -1); chair(-.4, .95, fab, 1); chair(.4, .95, fab, 1); }
+        break; }
+      case 'toilet': { const n = Math.max(2, Math.floor((Fr.width - 1.2) / 1.1)); for (let i = 0; i <= n; i++) put(-Hw + .3 + i * 1.1, B + .8, .05, 1.5, 1.8, mm('stall', '#e2e8f0')); for (let i = 0; i < n; i++) put(-Hw + .85 + i * 1.1, B + .35, .45, .6, .45, white); put(Hw - .35, .8, .5, 2.2, .85, white, 0, eDark); break; }
+      case 'clean': case 'storage': { put(0, B + .3, Fr.width - .6, .5, 1.9, mm('shelf', '#e2e8f0'), 0, eDark); put(-Hw + .3, .3, .5, Fr.depth - 2.4, 1.9, mm('shelf', '#e2e8f0'), 0, eDark); break; }
+      case 'dirty': { put(0, B + .35, Fr.width - .8, .6, .9, metal, 0, eDark); put(-Hw + .6, .6, .6, .6, .8, mm('bin', '#f97316')); put(-Hw + .6, 1.4, .6, .6, .8, mm('bin', '#f97316')); break; }
+      case 'lobby': { plant(-Hw + .5, B + .5); put(0, B + .1, Math.min(2.4, Fr.width - .8), .08, 1.0, acc, .4); break; }
+      case 'evhall': { put(0, B + .1, 2.4, .08, 1.0, acc, .4); plant(Hw - .5, B + .5); if (p.wasteFlow === 'bin') { put(-Hw + .5, B + .5, .6, .6, .9, mm('bin', '#f97316')); label('밀폐 수거함', 'nlbl', r.cx, 1.3, r.cy); } break; }
+    }
+    // lighting fixtures
+    if (!['stair'].includes(r.type)) {
+      if (p.lighting === 'down') { const nx = Math.max(1, Math.round(r.w / 2.4)), ny = Math.max(1, Math.round(r.d / 2.4)); for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const d = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, .03, 12), mm('dl', '#fff', { emissive: '#' + new THREE.Color(CCT[p.cct]).getHexString(), emissiveIntensity: 1.2 })); d.position.set(wx(r.x + (i + .5) * r.w / nx), wallH + .05, wz(r.y + (j + .5) * r.d / ny)); g.add(d); } }
+    }
+  }
+  // corridor cove lights / benches / guide lines
+  const emis = mm('cove', '#fff', { emissive: '#' + new THREE.Color(CCT[p.cct]).getHexString(), emissiveIntensity: 1.4 });
+  if (p.lighting === 'indirect') for (const c of plan.corrRects) { if (c.w > c.d) { box(g, emis, wx(c.x + c.w / 2), wallH + .03, wz(c.y + .2), c.w - .4, .06, .08); box(g, emis, wx(c.x + c.w / 2), wallH + .03, wz(c.y + c.d - .2), c.w - .4, .06, .08); } else { box(g, emis, wx(c.x + .2), wallH + .03, wz(c.y + c.d / 2), .08, .06, c.d - .4); box(g, emis, wx(c.x + c.w - .2), wallH + .03, wz(c.y + c.d / 2), .08, .06, c.d - .4); } }
+  const fab = mm('fab' + K.base.fabric, K.base.fabric);
+  if (plan.id === 'p01') {
+    if (p.seatsAdj === 'bench') { [[10.0, 14.6], [17.8, 21.0]].forEach(([a, b]) => { box(g, fab, wx((a + b) / 2), .22, wz(19.55), b - a, .45, .45); box(g, fab, wx((a + b) / 2), .65, wz(19.8), b - a, .4, .08); }); label('복도 대기 벤치', 'nlbl', 12.3, 1.2, 19.4); }
+    if (p.imagingWait === 'bench') { box(g, fab, wx(24.4), .22, wz(19.55), 2.8, .45, .45); box(g, fab, wx(24.4), .65, wz(19.8), 2.8, .4, .08); label('영상검사 대기', 'nlbl', 24.4, 1.2, 19.4); }
+    if (p.mriPatient === 'sign') guide(plan, 'patient', 1, '#10b981', K, '환자 유도선');
+    if (p.wasteFlow === 'cartline') guide(plan, 'logistics', 0, '#57534e', K, '오물 카트 경로');
+  }
+}
+const DOOR_LEAF = 2.1;
+function mPartLike(M) { return M('#f1f5f9', { transparent: true, opacity: .9 }); }
+function guide(plan, actor, ri, color, K, text) {
+  const pts = routePts(plan, actor, plan.actors[actor][ri], true);
+  const mat = new THREE.MeshBasicMaterial({ color });
+  for (let i = 0; i < pts.length - 1; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1]; const L = Math.hypot(x1 - x0, y1 - y0); if (L < .01) continue; const m = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x1 - x0) + .14, .02, Math.abs(y1 - y0) + .14), mat); m.position.set(K.wx((x0 + x1) / 2), .03, K.wz((y0 + y1) / 2)); K.root.add(m); }
+  const mid = pts[Math.floor(pts.length / 2)]; K.label(text, 'nlbl', mid[0], .5, mid[1]);
+}
+
+// ---- routing on corridor graph ----
+function corrPath(plan, a, b) { const q = [[a]], seen = new Set([a]); while (q.length) { const path = q.shift(), last = path[path.length - 1]; if (last === b) return path; for (const n of plan.adj[last] || []) if (!seen.has(n)) { seen.add(n); q.push([...path, n]); } } return [a]; }
+function routePts(plan, actor, stops, center = false) {
+  const n = 5, k = ACTORS[actor].k;
+  const lane = key => { const c = plan.corrs[key]; if (center) return c.c; const sp = Math.min(.55, (c.width - .5) / n); return c.c + (k - (n - 1) / 2) * sp; };
+  const pts = []; const push = (x, y) => { const l = pts[pts.length - 1]; if (!l || Math.hypot(l[0] - x, l[1] - y) > .01) pts.push([x, y]); };
+  const doorSeq = r => { const c = plan.corrs[r.door.corr]; return c.axis === 'x' ? [[r.door.pos, r.cy], [r.door.pos, r.door.wall], [r.door.pos, lane(r.door.corr)]] : [[r.cx, r.door.pos], [r.door.wall, r.door.pos], [lane(r.door.corr), r.door.pos]]; };
+  stops.forEach((name, i) => {
+    const r = plan.ROOM[name];
+    if (i > 0) doorSeq(r).reverse().forEach(p => push(...p));
+    push(r.cx, r.cy);
+    if (i < stops.length - 1) {
+      const nx = plan.ROOM[stops[i + 1]]; doorSeq(r).forEach(p => push(...p));
+      const cp = corrPath(plan, r.door.corr, nx.door.corr);
+      for (let j = 0; j < cp.length - 1; j++) { const A = plan.corrs[cp[j]]; push(...(A.axis === 'x' ? [lane(cp[j + 1]), lane(cp[j])] : [lane(cp[j]), lane(cp[j + 1])])); }
+    }
+  });
+  return pts;
+}
+const up = new THREE.Vector3(0, 1, 0);
+function buildFlows(plan, { wx, wz }) {
+  for (const [key, A] of Object.entries(ACTORS)) {
+    if (!V.flows[key]) continue;
+    const mat = new THREE.MeshStandardMaterial({ color: A.color, emissive: A.color, emissiveIntensity: .3, roughness: .4 }), glow = new THREE.MeshBasicMaterial({ color: A.color });
+    for (const stops of plan.actors[key] || []) {
+      const v = routePts(plan, key, stops).map(p => new THREE.Vector3(wx(p[0]), A.h, wz(p[1])));
+      const path = new THREE.CurvePath(); for (let i = 0; i < v.length - 1; i++) path.add(new THREE.LineCurve3(v[i], v[i + 1]));
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(path, Math.max(200, v.length * 30), .08, 8, false), mat); root.add(tube);
+      v.forEach(p => { const s = new THREE.Mesh(new THREE.SphereGeometry(.08, 10, 8), mat); s.position.copy(p); root.add(s); });
+      for (let i = 0; i < v.length - 1; i++) { const seg = v[i + 1].clone().sub(v[i]), L = seg.length(); if (L < 2.2) continue; const cone = new THREE.Mesh(new THREE.ConeGeometry(.2, .5, 14), mat); cone.position.copy(v[i]).addScaledVector(seg, .5); cone.quaternion.setFromUnitVectors(up, seg.normalize()); root.add(cone); }
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .08, 24), mat); st.position.copy(v[0]); root.add(st);
+      const len = path.getLength();
+      for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(.18, 14, 10), glow); root.add(m); movers.push({ m, path, len, off: k / 4 }); }
+    }
+  }
+}
+
+// ---- camera ----
+let tween = null;
+function setView(v, instant) {
+  const P = PLAN(), s = Math.max(P.W, P.D * 1.6);
+  const pos = { iso: [s * .62, s * .78, s * .86], top: [0, s * 1.35, .01], front: [0, s * .32, s * 1.05] }[v];
+  if (instant) { camera.position.set(...pos); controls.target.set(0, 0, 0); tween = null; }
+  else tween = { t0: performance.now(), p0: camera.position.clone(), p1: new THREE.Vector3(...pos), c0: controls.target.clone(), c1: new THREE.Vector3() };
+  controls.minDistance = s * .15; controls.maxDistance = s * 3.5;
+  document.querySelectorAll('#tools [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+}
+document.querySelectorAll('#tools [data-view]').forEach(b => b.onclick = () => setView(b.dataset.view));
+document.getElementById('spinBtn').onclick = e => { controls.autoRotate = !controls.autoRotate; e.target.classList.toggle('on', controls.autoRotate); };
+document.getElementById('modeBtn').onclick = () => { V.mode = V.mode === 'interior' ? 'category' : 'interior'; buildScene(); renderLayers(); };
+
+// ---- picking ----
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let downAt = null, selected = null;
+renderer.domElement.addEventListener('pointerdown', e => downAt = [e.clientX, e.clientY]);
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  ptr.set((e.clientX - rect.left) / rect.width * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(floorMeshes)[0];
+  if (selected?.material?.emissive) selected.material.emissive.set('#000');
+  const info = document.getElementById('info');
+  if (!hit) { info.style.display = 'none'; selected = null; return; }
+  selected = hit.object; selected.material.emissive.set('#3a3a3a');
+  showInfo(selected.userData.room, selected.userData.isCorr);
+});
+function showInfo(r, isCorr) {
+  const plan = PLAN(), info = document.getElementById('info');
+  const who = isCorr ? '' : Object.keys(ACTORS).filter(k => (plan.actors[k] || []).some(rt => rt.includes(r.key))).map(k => `<span class="flowtag"><i style="background:${ACTORS[k].color}"></i>${ACTORS[k].name}</span>`).join('') || '없음';
+  const corrName = r.door ? plan.corrs[r.door.corr].name : '';
+  const struct = r.type === 'stair' ? '<div style="margin-top:6px;color:#b91c1c"><b>주요구조부:</b> 주계단 + 계단실 코어벽(추정)</div>' : '';
+  info.innerHTML = `<button class="x" id="infoX">×</button><div style="font-weight:800;font-size:14px">${r.name} ${r.sub || ''}</div>
+    <div class="small">${r.dim || fmtDim(r)} mm · ${(r.w * r.d).toFixed(1)} m²</div>
+    <div style="margin-top:6px"><span class="sw" style="background:${CAT[r.cat].color}"></span> ${CAT[r.cat].name}</div>
+    ${isCorr ? '' : `<div style="margin-top:4px">출입: ${corrName} 쪽 문</div><div style="margin-top:4px">이용 동선: ${who}</div>`}${struct}
+    <div style="margin-top:8px;font-weight:700;font-size:12px">고객 코멘트 (설계자 인계용)</div>
+    <textarea id="cmt" placeholder="이 공간에 대한 요청을 남겨 주세요">${(S.comments[r.key] || '').replace(/</g, '&lt;')}</textarea>
+    <button class="btn" id="cmtSave" style="margin-top:6px;padding:6px 10px">코멘트 저장</button> <span class="small" id="cmtMsg"></span>`;
+  info.style.display = 'block';
+  document.getElementById('infoX').onclick = () => { info.style.display = 'none'; };
+  document.getElementById('cmtSave').onclick = () => { const t = document.getElementById('cmt').value.trim(); if (t) S.comments[r.key] = t; else delete S.comments[r.key]; save(); document.getElementById('cmtMsg').textContent = '저장됨'; if (S.step === 6) renderPanel(); };
+}
+
+// ---- layers & legend ----
+function renderLayers() {
+  const plan = PLAN();
+  const L = (id, txt, on, sw = '') => `<label><input type="checkbox" data-l="${id}" ${on ? 'checked' : ''}>${sw}${txt}</label>`;
+  document.getElementById('layersBody').innerHTML =
+    `<div class="sec">주요 구조부</div>` + L('struct', '주요구조부 (빨강)', V.struct, '<span class="sw" style="background:#e11d2a"></span>') + L('cand', '내력벽 후보 (연한 빨강)', V.cand, '<span class="sw" style="background:rgba(239,68,68,.45)"></span>') + L('part', '칸막이벽', V.part) +
+    `<div class="sec">동선</div>` + Object.entries(ACTORS).map(([k, a]) => L('f-' + k, a.name, V.flows[k], `<span class="sw" style="background:${a.color}"></span>`)).join('') + L('anim', '이동 애니메이션', V.anim) +
+    `<div class="sec">표시</div>` + L('labels', '실 이름·치수', V.labels) + L('furn', '가구·장비·조명', V.furn) + L('fullH', '실제 층고(3.0m) 벽', V.fullH) + L('plan', '원본 평면도 겹쳐보기', V.plan);
+  document.getElementById('modeBtn').textContent = V.mode === 'interior' ? '카테고리 색상 보기' : '인테리어 마감 보기';
+  document.getElementById('modeBtn').classList.toggle('on', V.mode === 'category');
+}
+document.getElementById('layersBody').addEventListener('change', e => {
+  const id = e.target.dataset.l; if (!id) return;
+  if (id.startsWith('f-')) V.flows[id.slice(2)] = e.target.checked; else V[id] = e.target.checked;
+  if (id === 'plan' && e.target.checked) setView('top');
+  if (id !== 'anim') buildScene();
+});
+document.getElementById('layersHead').onclick = () => { const el = document.getElementById('layers'), mob = matchMedia('(max-width:900px)').matches; el.classList.toggle(mob ? 'open' : 'min'); const shown = mob ? el.classList.contains('open') : !el.classList.contains('min'); document.getElementById('layersToggle').textContent = shown ? '−' : '+'; };
+if (matchMedia('(max-width:900px)').matches) document.getElementById('layersToggle').textContent = '+';
+function renderLegend(p) {
+  const plan = PLAN();
+  const interior = p && V.mode === 'interior';
+  const cats = [...new Set([...plan.rooms.map(r => r.cat), ...plan.corrRects.map(r => r.cat)])];
+  const left = interior ? `<b>마감:</b> ${STYLES[p.style].name} · ${valLabel('floorMat', p.floorMat)} · ${valLabel('cct', p.cct)}` : `<div class="g">${cats.map(c => `<span><i class="sw" style="background:${CAT[c].color}"></i>${CAT[c].name}</span>`).join('')}</div>`;
+  document.getElementById('legend').innerHTML = `${left}<div class="g" style="margin-top:5px"><span><i class="sw" style="background:#e11d2a"></i>주요구조부</span>${Object.values(ACTORS).map(a => `<span><i class="sw" style="background:${a.color}"></i>${a.name}</span>`).join('')}</div>`;
+  document.getElementById('modeTag').textContent = p ? `v${(S.versions.find(v => v.v === S.viewVer) || S.versions[S.versions.length - 1]).v} · ${V.mode === 'interior' ? '인테리어 완공 예상' : '공간 카테고리'} · 드래그 회전 / 휠 확대 / 우클릭 이동` : '평면도 구조 인식 결과 · 드래그 회전 / 휠 확대 / 우클릭 이동';
+}
+
+// ---- loop ----
+const clock = new THREE.Clock(); let tAnim = 0;
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  if (tween) { const k = Math.min(1, (performance.now() - tween.t0) / 700), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; camera.position.lerpVectors(tween.p0, tween.p1, e); controls.target.lerpVectors(tween.c0, tween.c1, e); if (k >= 1) tween = null; }
+  if (V.anim) tAnim += dt;
+  movers.forEach(o => { o.m.visible = V.anim; if (V.anim) o.m.position.copy(o.path.getPointAt(((tAnim * 3.2) / o.len + o.off) % 1)); });
+  const pv = .45 + .45 * Math.sin(performance.now() / 300); pulses.forEach(e => e.material.opacity = pv);
+  controls.update(); renderer.render(scene, camera); labelRenderer.render(scene, camera);
+});
+
+/* =========================================================
+   6. 화면 (단계별 패널)
+   ========================================================= */
+const STEPS = ['평면도', '체크리스트', 'AI 분석', '3D 모델', '다음 체크리스트', '설계자 인계'];
+function renderNav() {
+  document.getElementById('nav').innerHTML = STEPS.map((s, i) => `<button data-step="${i + 1}" class="${S.step === i + 1 ? 'on' : ''} ${i + 1 < S.maxStep ? 'done' : ''}" ${i + 1 > S.maxStep ? 'disabled' : ''}><span class="n">${i + 1}</span>${s}</button>`).join('');
+  document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(+b.dataset.step));
+  const on = document.querySelector('#nav .on'), nav = document.getElementById('nav'); if (on) nav.scrollLeft = on.offsetLeft - nav.clientWidth / 2 + on.clientWidth / 2;
+  const last = S.versions[S.versions.length - 1];
+  document.getElementById('verBadge').textContent = last ? `${PLAN().no} ${PLAN().title} · v${last.v}` : `${PLAN().no} ${PLAN().title} · 초안 없음`;
+}
+function go(n) { S.step = n; S.maxStep = Math.max(S.maxStep, n); save(); renderNav(); renderPanel(); document.getElementById('panel').scrollTop = 0; }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function renderPanel() {
+  const el = document.getElementById('panel'), plan = PLAN();
+  const fn = [null, stepPlan, stepCheck, stepAnalysis, stepModel, stepNext, stepHandoff][S.step];
+  el.innerHTML = fn(plan); bindPanel(plan);
+}
+function stepPlan(plan) {
+  const acc = plan.accuracy;
+  return `<h2>1. 평면도 선택 · 구조 인식</h2><p class="lead">인테리어할 병원 평면도를 고르면 실·벽·문·주요구조부를 인식해 오른쪽 3D에 바로 보여줍니다. (PDF 평면도에서 픽셀 측정으로 추출)</p>
+  <div class="plans">${Object.values(PLANS).map(p => `<button class="plan ${p.id === plan.id ? 'on' : ''}" data-plan="${p.id}"><img src="${p.img}" alt="${p.title} 평면도"><b>${p.no} ${p.title}</b><span>${p.sub} · ${(p.W * 1000).toLocaleString('en-US')}×${(p.D * 1000).toLocaleString('en-US')} · 실 ${p.rooms.length}개</span></button>`).join('')}</div>
+  <h3>주요 구조부 인식 정확도</h3>
+  <div class="score">${acc.cards.map(c => `<div><b>${c[0]}</b><span>${c[1]}</span></div>`).join('')}</div>
+  <table><tr><th>항목</th><th>인식 결과</th><th>신뢰도</th></tr>${acc.rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td><span class="b ${r[2]}">${r[3]}</span></td></tr>`).join('')}</table>
+  <p class="small">측정: PDF를 ${plan.pxNote}로 렌더링해 도면 선을 검출. 기준: 건축법 제2조 제1항 제7호 주요구조부(내력벽, 기둥, 바닥, 보, 지붕틀, 주계단).</p>
+  <h3>도면에서 확인한 동선 특징</h3>${plan.findings.map(f => `<div class="issue ${f[0] === 'info' ? '' : 'mid'}">${f[1]}</div>`).join('')}
+  <button class="btn pri block" data-go="2">다음: 고객 체크리스트 작성 →</button>`;
+}
+function stepCheck(plan) {
+  const cl = S.checklist;
+  const f = c => {
+    const v = cl[c.id];
+    if (c.type === 'select') return `<select data-f="${c.id}">${c.opts(plan).map(o => `<option value="${esc(o[0])}" ${o[0] === v ? 'selected' : ''}>${o[1]}${plan.depts.includes(o[0]) ? '' : ' (이 평면과 맞지 않음)'}</option>`).join('')}</select>`;
+    if (c.type === 'number') return `<input type="number" data-f="${c.id}" min="${c.min}" max="${c.max}" value="${v}">`;
+    if (c.type === 'text') return `<textarea data-f="${c.id}" placeholder="자유롭게 적어 주세요">${esc(v || '')}</textarea>`;
+    if (c.type === 'pills') return `<div class="opts">${c.opts(plan).map(o => `<span class="opt ${o[0] === v ? 'on' : ''}" data-pill="${c.id}" data-v="${o[0]}">${o[1]}</span>`).join('')}</div>`;
+    if (c.type === 'multi') return `<div class="opts">${c.opts(plan).map(o => `<span class="opt ${(v || []).includes(o[0]) ? 'on' : ''}" data-multi="${c.id}" data-v="${o[0]}">${o[1]}</span>`).join('')}</div>`;
+  };
+  return `<h2>2. 고객 체크리스트 (1차)</h2><p class="lead">${plan.no} ${plan.title} · ${plan.sub}. 선택형·수치형 위주로 작성하면 AI가 공간 배치 파라미터로 안정적으로 바꿀 수 있습니다.</p>
+  ${CHECK.map(c => `<div class="field"><label>${c.label}${c.hint ? `<span class="hint">${c.hint}</span>` : ''}</label>${f(c)}</div>`).join('')}
+  <button class="btn pri block" id="runAI">AI 체크리스트 분석 실행 →</button>`;
+}
+function stepAnalysis(plan) {
+  const an = S.analysis; if (!an) return '<p>먼저 체크리스트를 작성해 주세요.</p>';
+  const issues = an.issues.map(i => `<div class="issue ${i.lv}"><b>${i.t}</b>${i.d}${i.s ? `<div class="sug">→ ${i.s}</div>` : ''}</div>`).join('');
+  return `<h2>3. AI 체크리스트 분석</h2><p class="lead">평면도 조건과 체크리스트를 함께 보고 누락 항목, 공간 제약, 충돌을 찾았습니다. <span class="small">(규칙 기반 분석 엔진 데모)</span></p>
+  <div class="card"><div class="row" style="justify-content:space-between"><b>체크리스트 완성도</b><b>${an.completeness}%</b></div><div class="bar" style="margin-top:6px"><i style="width:${an.completeness}%"></i></div></div>
+  ${an.parsed.length ? `<h3>주관식 요청 해석</h3>${an.parsed.map(t => `<div class="issue ok">${t}</div>`).join('')}` : ''}
+  ${an.missing.length ? `<h3>누락 항목 (${an.missing.length})</h3>${an.missing.map(m => `<div class="issue mid"><b>${m[0]}</b>${m[1]}</div>`).join('')}` : ''}
+  <h3>평면도 제약 · 충돌</h3>${issues}
+  <h3>구조 관련 원칙</h3>${an.notes.map(n => `<div class="issue">${n}</div>`).join('')}
+  <button class="btn pri block" id="gen">3D 완공 모델 + 다음 체크리스트 생성 →</button>`;
+}
+function verTabs() { return S.versions.length ? `<div class="vers">${S.versions.map(v => `<button data-ver="${v.v}" class="${(S.viewVer ?? S.versions.at(-1).v) === v.v ? 'on' : ''}">v${v.v}</button>`).join('')}</div>` : ''; }
+function stepModel(plan) {
+  const ver = S.versions.find(v => v.v === S.viewVer) || S.versions.at(-1); if (!ver) return '<p>아직 생성된 모델이 없습니다.</p>';
+  const p = ver.params, rooms = effRooms(plan, p);
+  const spec = [['스타일', STYLES[p.style].name + (p.style === 'premium' && p.premiumScope === 'lobby' ? ' (접수·대기만)' : '')], ['바닥재', valLabel('floorMat', p.floorMat)], ['조명', `${valLabel('lighting', p.lighting)} · ${valLabel('cct', p.cct)}`], ['출입문', valLabel('privacy', p.privacy)], ['대기 좌석', `${valLabel('waitingLayout', p.waitingLayout)} · ${p.seatsAdj === 'fit' ? receptionCap(plan) : p.seats}석${p.seatsAdj === 'bench' ? ' + 복도 벤치' : ''}`], ['진료실', `${rooms.filter(r => r.type === 'consult').length}개 · ${valLabel('consultLayout', p.consultLayout)}`]];
+  if (plan.rooms.some(r => r.type === 'iv')) spec.push(['수액실', valLabel('ivMix', p.ivMix)]);
+  spec.push(['오물 처리', valLabel('wasteFlow', p.wasteFlow)]);
+  return `<h2>4. 3D 인테리어 완공 예상 모델</h2><p class="lead">평면도의 벽·실 규격 위에 체크리스트를 반영한 마감·가구·조명을 올렸습니다. 레이아웃·동선·실 비율을 검증하는 <b>배치 초안</b>입니다. 실을 클릭하면 상세정보와 코멘트 입력창이 열립니다.</p>
+  ${verTabs()}
+  <div class="card"><table>${spec.map(s => `<tr><th style="width:90px">${s[0]}</th><td>${s[1]}</td></tr>`).join('')}</table></div>
+  <h3>${ver.v === 1 ? '초안 생성 내역' : `v${ver.v - 1} → v${ver.v} 변경 사항 (3D에서 노란 테두리)`}</h3>
+  ${ver.v === 1 ? '<div class="small">1차 체크리스트 + AI 추천값으로 만든 첫 초안입니다.</div>' : (ver.changes.length ? ver.changes.map(c => `<div class="chg">${c.label}: ${esc(c.from)} → <em>${esc(c.to)}</em>${c.rooms.length ? ` <span class="small">(${c.rooms.join(', ')})</span>` : ''}</div>`).join('') : '<div class="small">변경 없음</div>')}
+  <h3>동선 표시</h3><div>${Object.values(ACTORS).map(a => `<span class="flowtag"><i style="background:${a.color}"></i>${a.name}</span>`).join('')}</div>
+  <p class="small">동선은 도면에 표기되지 않아 대표 시나리오로 설정했습니다. 오른쪽 위 레이어에서 주체별로 켜고 끌 수 있습니다.</p>
+  <button class="btn pri block" data-go="5">다음 체크리스트 확인 →</button>`;
+}
+function stepNext(plan) {
+  const last = S.versions.at(-1);
+  return `<h2>5. 다음 체크리스트 (보완용)</h2><p class="lead">AI가 분석 결과로 만든 심화 체크리스트입니다. <span style="box-shadow:inset 0 0 0 2px #14b8a6;border-radius:6px;padding:0 4px">청록 테두리</span>는 AI 추천값입니다. 바꿀 항목만 고르고, 결정된 항목은 <b>확정</b>하면 다음 회차에도 그대로 유지됩니다.</p>
+  ${S.items.map(it => { const v = S.answers[it.id] ?? it.def, lk = !!S.locks[it.id];
+    return `<div class="item ${lk ? 'locked' : ''}"><div class="t">${it.title}<label class="lock"><input type="checkbox" data-lock="${it.id}" ${lk ? 'checked' : ''}>확정</label></div><div class="why">${esc(it.why)}</div>
+    <div class="opts">${it.options.map(o => `<span class="opt ${o[0] === v ? 'on' : ''} ${o[0] === it.def ? 'ai' : ''}" data-ans="${it.id}" data-v="${o[0]}" ${lk ? 'style="pointer-events:none"' : ''}>${o[1]}</span>`).join('')}</div></div>`; }).join('')}
+  <button class="btn pri block" id="regen">체크리스트 반영해 3D 재생성 (v${(last?.v || 0) + 1}) →</button>
+  <button class="btn block" data-go="6">보완 완료 · 설계자 인계로 →</button>`;
+}
+function stepHandoff(plan) {
+  const last = S.versions.at(-1);
+  const cm = Object.entries(S.comments);
+  return `<h2>6. 설계자(빌드어스) 인계</h2><p class="lead">고객이 보완한 최종 모델과 수정 이력을 구조화된 데이터로 넘겨 실제 도면·견적 작업으로 이어갑니다.</p>
+  <div class="card"><b>${plan.no} ${plan.title} · ${plan.sub}</b><div class="small">최종 버전 v${last?.v || '-'} · 총 ${S.versions.length}회 생성 · 확정 항목 ${Object.values(S.locks).filter(Boolean).length}개 · 코멘트 ${cm.length}개</div></div>
+  <h3>버전 이력</h3>${S.versions.map(v => `<div class="chg"><b>v${v.v}</b> <span class="small">${new Date(v.at).toLocaleString('ko-KR')}</span><br>${v.v === 1 ? '첫 초안' : v.changes.map(c => `${c.label}: ${esc(c.from)} → <em>${esc(c.to)}</em>`).join('<br>') || '변경 없음'}</div>`).join('')}
+  <h3>실별 고객 코멘트</h3>${cm.length ? cm.map(([k, t]) => `<div class="chg"><b>${esc(k)}</b>: ${esc(t)}</div>`).join('') : '<div class="small">3D에서 실을 클릭해 코멘트를 남길 수 있습니다.</div>'}
+  <button class="btn pri block" id="dl">인계 데이터 다운로드 (JSON)</button>
+  <button class="btn block" id="cp">인계 요약 복사</button>
+  <button class="btn block" id="reset">새 프로젝트 시작</button>`;
+}
+function bindPanel(plan) {
+  const P = document.getElementById('panel');
+  P.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(+b.dataset.go));
+  P.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => { if (b.dataset.plan === S.planId) return; if (S.versions.length && !confirm('평면도를 바꾸면 현재 체크리스트와 버전 이력이 초기화됩니다. 계속할까요?')) return; S = fresh(b.dataset.plan); save(); renderNav(); renderPanel(); buildScene({ resetCam: true }); renderLayers(); });
+  P.querySelectorAll('[data-f]').forEach(i => i.oninput = () => { S.checklist[i.dataset.f] = i.type === 'number' ? +i.value : i.value; save(); });
+  P.querySelectorAll('[data-pill]').forEach(o => o.onclick = () => { const id = o.dataset.pill, c = CHECK.find(c => c.id === id); S.checklist[id] = (c.optional && S.checklist[id] === o.dataset.v) ? '' : o.dataset.v; save(); renderPanel(); });
+  P.querySelectorAll('[data-multi]').forEach(o => o.onclick = () => { const id = o.dataset.multi, arr = new Set(S.checklist[id] || []); arr.has(o.dataset.v) ? arr.delete(o.dataset.v) : arr.add(o.dataset.v); S.checklist[id] = [...arr]; save(); renderPanel(); });
+  P.querySelectorAll('[data-ans]').forEach(o => o.onclick = () => { S.answers[o.dataset.ans] = o.dataset.v; save(); renderPanel(); });
+  P.querySelectorAll('[data-lock]').forEach(o => o.onchange = () => { S.locks[o.dataset.lock] = o.checked; save(); renderPanel(); });
+  P.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => { S.viewVer = +b.dataset.ver; save(); renderPanel(); buildScene(); });
+  const run = document.getElementById('runAI');
+  if (run) run.onclick = async () => {
+    run.disabled = true; run.innerHTML = '분석 중…';
+    const box = document.createElement('div'); box.className = 'loading'; run.before(box);
+    for (const t of ['평면도 실·벽·문 데이터 대조', '체크리스트 누락 항목 확인', '면적·좌석·진료실 수 제약 검토', '동선·감염관리 충돌 검사']) { const d = document.createElement('div'); d.textContent = '… ' + t; box.appendChild(d); await new Promise(r => setTimeout(r, 280)); d.textContent = '✓ ' + t; d.className = 'done'; }
+    S.analysis = analyze(plan, S.checklist); S.items = []; S.answers = {}; S.locks = {}; S.versions = []; S.viewVer = null; save(); go(3); buildScene();
+  };
+  const gen = document.getElementById('gen');
+  if (gen) gen.onclick = () => { S.items = buildItems(plan, S.checklist, S.analysis); makeVersion(plan); go(4); };
+  const regen = document.getElementById('regen');
+  if (regen) regen.onclick = () => { makeVersion(plan); go(4); };
+  const dl = document.getElementById('dl');
+  if (dl) dl.onclick = () => { const blob = new Blob([JSON.stringify(handoffData(plan), null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `buildus_handoff_${plan.no}_v${S.versions.at(-1)?.v || 0}.json`; a.click(); };
+  const cp = document.getElementById('cp');
+  if (cp) cp.onclick = async () => { const d = handoffData(plan); const txt = [`[${d.plan}] 최종 v${d.finalVersion}`, ...Object.entries(d.finalSpec).map(([k, v]) => `- ${k}: ${v}`), '', '수정 이력:', ...d.history.map(h => `v${h.v}: ${h.changes.join(' / ') || '첫 초안'}`), '', '코멘트:', ...Object.entries(d.comments).map(([k, v]) => `- ${k}: ${v}`)].join('\n'); try { await navigator.clipboard.writeText(txt); cp.textContent = '복사됨'; } catch { cp.textContent = '복사 실패 (브라우저 권한)'; } };
+  const rs = document.getElementById('reset');
+  if (rs) rs.onclick = () => { if (!confirm('모든 내용을 지우고 새로 시작할까요?')) return; S = fresh(S.planId); save(); renderNav(); renderPanel(); buildScene({ resetCam: true }); };
+}
+function makeVersion(plan) {
+  const params = currentParams(), prev = S.versions.at(-1);
+  const changes = prev ? diffParams(prev.params, params, plan) : [];
+  S.versions.push({ v: (prev?.v || 0) + 1, at: new Date().toISOString(), params, changes });
+  S.viewVer = null; save(); buildScene(); renderNav();
+}
+function handoffData(plan) {
+  const last = S.versions.at(-1), p = last?.params || {};
+  const finalSpec = {}; for (const k of Object.keys(p)) finalSpec[PARAM_LABEL[k] || k] = valLabel(k, p[k]);
+  return { app: '워크스페이스(빌드어스) AI 병원 인테리어 3D 초안', exportedAt: new Date().toISOString(), plan: `${plan.no} ${plan.title} ${plan.sub}`, planSize_mm: [plan.W * 1000, plan.D * 1000],
+    checklist: S.checklist, analysis: S.analysis && { completeness: S.analysis.completeness, missing: S.analysis.missing, issues: S.analysis.issues.map(i => ({ level: i.lv, title: i.t, detail: i.d, suggestion: i.s })) },
+    nextChecklist: S.items.map(it => ({ id: it.id, title: it.title, value: valLabel(it.id, S.answers[it.id] ?? it.def), aiDefault: valLabel(it.id, it.def), locked: !!S.locks[it.id] })),
+    finalVersion: last?.v, finalSpec, history: S.versions.map(v => ({ v: v.v, at: v.at, changes: v.changes.map(c => `${c.label}: ${c.from} → ${c.to}`) })),
+    rooms: effRooms(plan, p).map(r => ({ name: r.name, original: r.key, size_mm: fmtDim(r), category: CAT[r.cat].name })), structure: plan.accuracy.rows.map(r => ({ item: r[0], result: r[1], confidence: r[3] })), comments: S.comments };
+}
+
+// init
+renderNav(); renderPanel(); renderLayers(); resize(); buildScene({ resetCam: true });
+</script>
+</body>
+</html>
